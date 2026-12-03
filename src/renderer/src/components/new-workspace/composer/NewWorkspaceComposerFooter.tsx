@@ -17,6 +17,7 @@ type NewWorkspaceComposerFooterProps = Pick<
   | 'createDisabled'
   | 'creating'
   | 'primaryActionLabel'
+  | 'primaryButtonText'
 > & {
   submitShortcutModifierLabel: string
 }
@@ -30,6 +31,7 @@ export function NewWorkspaceComposerFooter({
   createDisabled,
   creating,
   primaryActionLabel,
+  primaryButtonText,
   submitShortcutModifierLabel
 }: NewWorkspaceComposerFooterProps): React.JSX.Element {
   const t = useTranslate()
@@ -73,6 +75,7 @@ export function NewWorkspaceComposerFooter({
           </button>
         ) : null}
         <Button
+          data-composer-primary-submit="true"
           onClick={() => void onCreate()}
           disabled={createDisabled}
           size="sm"
@@ -81,7 +84,7 @@ export function NewWorkspaceComposerFooter({
           aria-label={primaryActionLabel}
         >
           {creating ? <LoaderCircle className="size-4 animate-spin" /> : null}
-          {t('auto.components.NewWorkspaceComposerFooter.create', 'Create')}
+          {primaryButtonText ?? t('auto.components.NewWorkspaceComposerFooter.create', 'Create')}
           <ButtonKeyHint modifierLabel={submitShortcutModifierLabel} />
         </Button>
       </div>

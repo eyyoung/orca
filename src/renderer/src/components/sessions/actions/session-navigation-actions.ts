@@ -18,7 +18,6 @@ import { canShowRightSidebarForView } from '@/components/right-sidebar/visibilit
 import { returnToTerminalView } from '@/components/app-rail/app-rail-navigation'
 import type { ComposerModalData } from '@/components/new-workspace/composer/composer-modal-data'
 import {
-  getSettingsFocusedExecutionHostId,
   getWorktreeExecutionHostId,
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
@@ -29,16 +28,23 @@ import type { GlobalSessionItem } from '../projection/global-session-types'
 type SessionWorkspaceCatalog = Pick<
   AppState,
   'worktreesByRepo' | 'detectedWorktreesByRepo' | 'folderWorkspaces' | 'floatingWorkspacePath'
-> & { defaultHostId: ExecutionHostId }
+>
 
 function resolveSessionHostId(
-  session: Pick<GlobalSessionItem, 'worktree' | 'repo' | 'executionHostId'>,
-  defaultHostId: ExecutionHostId
-): ExecutionHostId {
-  return (
-    session.executionHostId ??
-    getWorktreeExecutionHostId(session.worktree, session.repo ?? undefined, defaultHostId)
-  )
+  session: Pick<GlobalSessionItem, 'worktree' | 'repo' | 'executionHostId'>
+): ExecutionHostId | undefined {
+  if (session.executionHostId) {
+    return session.executionHostId
+  }
+  if (
+    session.worktree.hostId ||
+    session.worktree.runtimeOwnerEnvironmentId ||
+    session.repo?.executionHostId ||
+    session.repo?.connectionId
+  ) {
+    return getWorktreeExecutionHostId(session.worktree, session.repo ?? undefined)
+  }
+  return undefined
 }
 
 function readSessionWorkspaceCatalog(): SessionWorkspaceCatalog {
@@ -47,8 +53,7 @@ function readSessionWorkspaceCatalog(): SessionWorkspaceCatalog {
     worktreesByRepo: selectWorktreesByRepo(state),
     detectedWorktreesByRepo: selectDetectedWorktreesByRepo(state),
     folderWorkspaces: selectFolderWorkspaces(state),
-    floatingWorkspacePath: state.floatingWorkspacePath,
-    defaultHostId: getSettingsFocusedExecutionHostId(state.settings)
+    floatingWorkspacePath: state.floatingWorkspacePath
   }
 }
 
@@ -56,26 +61,17 @@ export function hasGlobalSessionWorkspace(
   session: Pick<GlobalSessionItem, 'worktree' | 'repo' | 'executionHostId'>,
   catalog: SessionWorkspaceCatalog = readSessionWorkspaceCatalog()
 ): boolean {
-  return Boolean(
-    findKnownWorktreeById(
-      catalog,
-      session.worktree.id,
-      resolveSessionHostId(session, catalog.defaultHostId)
-    )
-  )
+  return Boolean(findKnownWorktreeById(catalog, session.worktree.id, resolveSessionHostId(session)))
 }
 
 /** Activate and focus a global session without leaving the Sessions sidebar view or clearing workspace filters. */
 export function openGlobalSession(session: GlobalSessionItem): void {
   const isFloatingTerminal = session.worktree.id === FLOATING_TERMINAL_WORKTREE_ID
-  const executionHostId = resolveSessionHostId(
-    session,
-    getSettingsFocusedExecutionHostId(useAppStore.getState().settings)
-  )
+  const executionHostId = resolveSessionHostId(session)
   if (
     !isFloatingTerminal &&
     activateAndRevealWorkspace(session.worktree.id, {
-      executionHostId,
+      ...(executionHostId ? { executionHostId } : {}),
       revealInSidebar: false,
       clearSidebarFilters: false
     }) === false
@@ -119,9 +115,8 @@ export function jumpToGlobalSessionWorkspace(session: GlobalSessionItem): void {
     return
   }
   useAppStore.getState().acknowledgeAgents([session.paneKey], undefined, 'explicit')
-  jumpToWorktreeFromSidebar(session.worktree.id, {
-    executionHostId: resolveSessionHostId(session, catalog.defaultHostId)
-  })
+  const executionHostId = resolveSessionHostId(session)
+  jumpToWorktreeFromSidebar(session.worktree.id, executionHostId ? { executionHostId } : undefined)
 }
 
 export function markGlobalSessionsRead(
@@ -196,7 +191,7 @@ export function openGlobalSessionHistory(): void {
   useAppStore.getState().showAiVaultSearch()
 }
 
-/** Entry point for creating a new session from the Sessions panel; Phase 3 wires mode='session' inside NewWorkspaceComposerModal. */
+/** Open the new-workspace composer in `session` mode (no worktree by default) from the Sessions panel. */
 export function openNewSessionComposer(): void {
   const modalData: ComposerModalData = {
     mode: 'session',

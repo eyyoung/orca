@@ -1,6 +1,5 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 import { useAppStore } from '@/store/index'
 import { cn } from '@/lib/class-names'
 import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
@@ -13,23 +12,26 @@ import {
 } from '@/components/sidebar/host-admission/ssh/AddRemoteHostDialog'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import type * as SetProjectLocationDialogModule from '@/components/new-workspace/project-location/SetProjectLocationDialog'
-import { unwrapRuntimeRpcResult } from '@/runtime/rpc/calls/runtime-rpc-result'
-import { withUiConnectTimeout } from '@/ssh/ssh-connect-ui-timeout'
-import { isSshConnectInFlight, trackSshConnect } from '@/ssh/ssh-connect-in-flight'
-import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   DEFAULT_DISABLED_TUI_AGENTS,
   filterEnabledTuiAgents
 } from '../../../../../shared/agent-launch/catalog/tui-agent-selection'
-import type { RuntimeStatus } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { AddRepoDialogEntryRequest } from '@/components/sidebar/project-admission/dialog/add-repo-dialog-types'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import { NewWorkspaceComposerAdvancedSection } from './NewWorkspaceComposerAdvancedSection'
-import { NewWorkspaceComposerAgentSection } from './NewWorkspaceComposerAgentSection'
+import {
+  ComposerAdvancedToggleButton,
+  NewWorkspaceComposerAgentSection
+} from './NewWorkspaceComposerAgentSection'
 import { NewWorkspaceComposerFooter } from './NewWorkspaceComposerFooter'
 import { NewWorkspaceComposerNameSection } from './NewWorkspaceComposerNameSection'
 import { NewWorkspaceComposerProjectSection } from './NewWorkspaceComposerProjectSection'
+import {
+  NewSessionWorktreeToggleSection,
+  QuickSessionWorktreeFieldsDrawer
+} from './NewSessionWorktreeToggleSection'
+import { connectComposerRunTargetHost } from './composer-host-connect'
 import {
   EMPTY_EPHEMERAL_VM_RECIPES,
   EMPTY_PROJECT_HOST_SETUP_OPTIONS,
@@ -196,9 +198,15 @@ export default function NewWorkspaceComposerCard(
     cancelNameInputFocusFrame()
     nameInputFocusFrameRef.current = requestAnimationFrame(() => {
       nameInputFocusFrameRef.current = null
+      if (props.sessionMode && !props.sessionMode.useWorktree) {
+        composerRef?.current
+          ?.querySelector<HTMLElement>('[data-agent-launch-picker-trigger="true"]')
+          ?.focus()
+        return
+      }
       nameInputRef?.current?.focus()
     })
-  }, [cancelNameInputFocusFrame, nameInputRef])
+  }, [cancelNameInputFocusFrame, composerRef, nameInputRef, props.sessionMode])
   const handleAddProject = React.useCallback((): void => {
     if (onAddProjectOverride) {
       onAddProjectOverride()
@@ -234,45 +242,6 @@ export default function NewWorkspaceComposerCard(
       onProjectHostSetupChange?.(setupId)
     },
     [handleSetLocationClose, onProjectHostSetupChange]
-  )
-  const handleConnectRunTargetHost = React.useCallback(
-    async (option: NeedsSetupProjectHostOption): Promise<void> => {
-      const action = option.connectAction
-      if (!action) {
-        return
-      }
-      try {
-        if (action.kind === 'ssh') {
-          if (isSshConnectInFlight(action.targetId)) {
-            return
-          }
-          await withUiConnectTimeout(
-            trackSshConnect(action.targetId, window.api.ssh.connect({ targetId: action.targetId }))
-          )
-          return
-        }
-        // Why: only an explicit connect lifts the sign-in gate, so a password host can prompt.
-        const response = await window.api.runtimeEnvironments.connect({
-          selector: action.environmentId,
-          timeoutMs: 15_000
-        })
-        unwrapRuntimeRpcResult<RuntimeStatus>(response)
-        await useAppStore.getState().readRuntimeHostStatusSnapshots()
-      } catch (error) {
-        if (action.kind === 'runtime') {
-          await useAppStore.getState().readRuntimeHostStatusSnapshots()
-        }
-        toast.error(
-          error instanceof Error
-            ? error.message
-            : translate(
-                'auto.components.NewWorkspaceComposerCard.hostConnectionFailed',
-                'Connection failed'
-              )
-        )
-      }
-    },
-    []
   )
   const handleSetDefaultAgent = React.useCallback(
     (next: TuiAgent | 'blank' | null): void => {
@@ -333,33 +302,74 @@ export default function NewWorkspaceComposerCard(
             setAddWslDistro(distro)
             handleRemoteHostModeChange('wsl')
           }}
-          handleConnectRunTargetHost={handleConnectRunTargetHost}
+          handleConnectRunTargetHost={connectComposerRunTargetHost}
           handleSetLocation={handleSetLocation}
           sshStatusLabel={sshStatusLabel}
           connectButtonLabel={connectButtonLabel}
           selectedProjectName={selectedProjectName}
         />
-        <NewWorkspaceComposerNameSection {...props} onNamePlainEnter={handleNamePlainEnter} />
-        <NewWorkspaceComposerAgentSection
-          {...props}
-          createDisabled={props.createDisabled || sparseEditing}
-          advancedLocked={sparseEditing}
-          visibleQuickAgents={visibleQuickAgents}
-          defaultTuiAgent={defaultTuiAgent}
-          handleSetDefaultAgent={handleSetDefaultAgent}
-        />
-        <NewWorkspaceComposerAdvancedSection
-          {...props}
-          onSparseEditingChange={setSparseEditing}
-          sparseEditing={sparseEditing}
-          branchNameInputId={branchNameInputId}
-          showSetupAgentStartupPolicy={showSetupAgentStartupPolicy}
-          parentWorktreeId={parentWorktreeId}
-          onParentWorktreeIdChange={onParentWorktreeIdChange}
-          selectedRepoExecutionHostId={selectedRepoExecutionHostId}
-          selectedRepoProjectId={selectedRepoProjectId}
-          activeFolderWorkspaceId={activeFolderWorkspaceId}
-        />
+        {props.sessionMode ? (
+          <>
+            <NewWorkspaceComposerAgentSection
+              {...props}
+              agentLabel={t('components.sessions.composer.agentLabel', 'Agent')}
+              showAdvancedToggle={false}
+              createDisabled={props.createDisabled || sparseEditing}
+              advancedLocked={sparseEditing}
+              visibleQuickAgents={visibleQuickAgents}
+              defaultTuiAgent={defaultTuiAgent}
+              handleSetDefaultAgent={handleSetDefaultAgent}
+            />
+            <NewSessionWorktreeToggleSection
+              {...props.sessionMode}
+              disabled={sparseEditing || props.creating}
+            />
+            <QuickSessionWorktreeFieldsDrawer expanded={props.sessionMode.useWorktree}>
+              <NewWorkspaceComposerNameSection {...props} onNamePlainEnter={handleNamePlainEnter} />
+              <ComposerAdvancedToggleButton
+                advancedOpen={props.advancedOpen}
+                advancedLocked={sparseEditing}
+                onToggleAdvanced={props.onToggleAdvanced}
+              />
+              <NewWorkspaceComposerAdvancedSection
+                {...props}
+                onSparseEditingChange={setSparseEditing}
+                sparseEditing={sparseEditing}
+                branchNameInputId={branchNameInputId}
+                showSetupAgentStartupPolicy={showSetupAgentStartupPolicy}
+                parentWorktreeId={parentWorktreeId}
+                onParentWorktreeIdChange={onParentWorktreeIdChange}
+                selectedRepoExecutionHostId={selectedRepoExecutionHostId}
+                selectedRepoProjectId={selectedRepoProjectId}
+                activeFolderWorkspaceId={activeFolderWorkspaceId}
+              />
+            </QuickSessionWorktreeFieldsDrawer>
+          </>
+        ) : (
+          <>
+            <NewWorkspaceComposerNameSection {...props} onNamePlainEnter={handleNamePlainEnter} />
+            <NewWorkspaceComposerAgentSection
+              {...props}
+              createDisabled={props.createDisabled || sparseEditing}
+              advancedLocked={sparseEditing}
+              visibleQuickAgents={visibleQuickAgents}
+              defaultTuiAgent={defaultTuiAgent}
+              handleSetDefaultAgent={handleSetDefaultAgent}
+            />
+            <NewWorkspaceComposerAdvancedSection
+              {...props}
+              onSparseEditingChange={setSparseEditing}
+              sparseEditing={sparseEditing}
+              branchNameInputId={branchNameInputId}
+              showSetupAgentStartupPolicy={showSetupAgentStartupPolicy}
+              parentWorktreeId={parentWorktreeId}
+              onParentWorktreeIdChange={onParentWorktreeIdChange}
+              selectedRepoExecutionHostId={selectedRepoExecutionHostId}
+              selectedRepoProjectId={selectedRepoProjectId}
+              activeFolderWorkspaceId={activeFolderWorkspaceId}
+            />
+          </>
+        )}
       </div>
       {!sparseEditing ? (
         <div className="shrink-0 space-y-1">

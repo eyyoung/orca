@@ -3376,6 +3376,12 @@
         "markedCount_one": "Marked {{count}} session as done",
         "markedCount_other": "Marked {{count}} sessions as done"
       },
+      "composer": {
+        "concurrentSessionsWorking_one": "{{count}} active session is already open in this directory ({{workingCount}} working).",
+        "concurrentSessionsWorking_other": "{{count}} active sessions are already open in this directory ({{workingCount}} working).",
+        "concurrentSessions_one": "{{count}} active session is already open in this directory.",
+        "concurrentSessions_other": "{{count}} active sessions are already open in this directory."
+      },
       "contextMenu": {
         "markManyDone_one": "Mark {{count}} Session Done",
         "markManyDone_other": "Mark {{count}} Sessions Done",

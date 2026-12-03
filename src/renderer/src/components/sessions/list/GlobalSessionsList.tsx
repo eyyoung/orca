@@ -6,9 +6,9 @@ import {
   defaultRangeExtractor,
   measureElement as measureVirtualElementSize,
   observeElementRect,
-  useVirtualizer,
   type Range
 } from '@tanstack/react-virtual'
+import { useSidebarRowsVirtualizer } from '@/components/sidebar/worktree-list/viewport/use-virtualizer'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
 import { useShortcutKeyDetails } from '@/lib/keyboard/useShortcutLabel'
@@ -199,7 +199,7 @@ export default function GlobalSessionsList({
     },
     [virtualItems]
   )
-  const virtualizer = useVirtualizer({
+  const { virtualizer, totalSize, virtualRows } = useSidebarRowsVirtualizer<HTMLDivElement>({
     count: virtualItems.length,
     getScrollElement: () => scrollContainerRef.current,
     estimateSize: (index) => estimateGlobalSessionVirtualItemSize(virtualItems[index], compactMode),
@@ -243,7 +243,6 @@ export default function GlobalSessionsList({
   }, [virtualizer, compactMode])
 
   const hasRestoredScrollRef = useRef(false)
-  const totalSize = virtualizer.getTotalSize()
   useEffect(() => {
     if (!scrollTopRef || hasRestoredScrollRef.current) {
       return
@@ -324,7 +323,7 @@ export default function GlobalSessionsList({
             className="relative w-full"
             style={{ height: totalSize }}
           >
-            {virtualizer.getVirtualItems().map((virtualRow) => {
+            {virtualRows.map((virtualRow) => {
               const item = virtualItems[virtualRow.index]
               if (!item) {
                 return null

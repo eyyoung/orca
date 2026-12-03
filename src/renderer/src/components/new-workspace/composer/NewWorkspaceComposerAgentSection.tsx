@@ -23,11 +23,41 @@ type NewWorkspaceComposerAgentSectionProps = Pick<
   | 'onToggleAdvanced'
 > & {
   advancedLocked?: boolean
+  showAdvancedToggle?: boolean
+  agentLabel?: string
   visibleQuickAgents: React.ComponentProps<typeof AgentCombobox>['agents']
   defaultTuiAgent: React.ComponentProps<typeof AgentCombobox>['defaultAgent']
   handleSetDefaultAgent: (
     next: Parameters<NonNullable<React.ComponentProps<typeof AgentCombobox>['onSetDefault']>>[0]
   ) => void
+}
+
+export function ComposerAdvancedToggleButton({
+  advancedOpen,
+  advancedLocked = false,
+  onToggleAdvanced
+}: {
+  advancedOpen: boolean
+  advancedLocked?: boolean
+  onToggleAdvanced: () => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <div className="!mb-2">
+      <Button
+        type="button"
+        variant="disclosure"
+        size="sm"
+        onClick={onToggleAdvanced}
+        disabled={advancedLocked}
+        aria-expanded={advancedOpen}
+        className="-ml-2"
+      >
+        {t('auto.components.NewWorkspaceComposerCard.f0470c7383', 'Advanced')}
+        <ChevronDown className={cn('size-4 transition-transform', advancedOpen && 'rotate-180')} />
+      </Button>
+    </div>
+  )
 }
 
 export function NewWorkspaceComposerAgentSection({
@@ -41,6 +71,8 @@ export function NewWorkspaceComposerAgentSection({
   onCreate,
   advancedOpen,
   advancedLocked = false,
+  showAdvancedToggle = true,
+  agentLabel,
   onToggleAdvanced,
   defaultTuiAgent,
   handleSetDefaultAgent
@@ -51,7 +83,7 @@ export function NewWorkspaceComposerAgentSection({
       <div className="min-w-0 space-y-1" data-contextual-tour-target="workspace-creation-agent">
         <div className="flex items-center justify-between gap-2">
           <label className="text-xs font-medium text-muted-foreground">
-            {t('components.newWorkspace.agentOptional', 'Agent [Optional]')}
+            {agentLabel ?? t('components.newWorkspace.agentOptional', 'Agent [Optional]')}
           </label>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -90,22 +122,13 @@ export function NewWorkspaceComposerAgentSection({
         />
       </div>
 
-      <div className="!mb-2">
-        <Button
-          type="button"
-          variant="disclosure"
-          size="sm"
-          onClick={onToggleAdvanced}
-          disabled={advancedLocked}
-          aria-expanded={advancedOpen}
-          className="-ml-2"
-        >
-          {t('auto.components.NewWorkspaceComposerCard.f0470c7383', 'Advanced')}
-          <ChevronDown
-            className={cn('size-4 transition-transform', advancedOpen && 'rotate-180')}
-          />
-        </Button>
-      </div>
+      {showAdvancedToggle ? (
+        <ComposerAdvancedToggleButton
+          advancedOpen={advancedOpen}
+          advancedLocked={advancedLocked}
+          onToggleAdvanced={onToggleAdvanced}
+        />
+      ) : null}
     </>
   )
 }

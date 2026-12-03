@@ -1,15 +1,13 @@
-import { hasComposerModalUnsavedDraft, type ComposerModalData } from './composer-modal-data'
+import {
+  buildComposerRecoverySnapshot,
+  hasComposerModalUnsavedDraft,
+  type ComposerModalData
+} from './composer-modal-data'
 import { toast } from 'sonner'
 import {
   formatWorkspaceCreateError,
   getWorkspaceCreateErrorToastMessage
 } from '@/lib/workspace/creation/workspace-create-error-format'
-import type {
-  AgentPickerDraft,
-  AgentPickerEntry
-} from '../../../../../shared/agent-launch/picker/agent-launch-picker'
-import { agentChoicePending } from '@/lib/agent-session/launch/inventory/host-chat-program'
-import type { AgentLaunchSurface } from '@/lib/agent-session/launch/routing/agent-session-launch-plan'
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import {
   useManageHostsSettingsAction,
@@ -33,25 +31,22 @@ import { restoreAgentSettingsInvoker } from '@/components/agent/restore-agent-se
 import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
 import { useComposerHostedAddProject } from '../project-selection/use-composer-hosted-add-project'
 import { useComposerState } from '@/hooks/useComposerState'
-import {
-  composerLaunchWorkspace,
-  quickWorkspacePickerInputs
-} from '@/lib/workspace/creation/quick-workspace-agent-selection'
-import {
-  pickQuickWorkspaceAgent,
-  resolveQuickWorkspaceAgentSelection
-} from '../../../../../shared/agent-launch/catalog/quick-workspace-agent-selection'
-import { useAgentsOfferedForLaunch } from '@/lib/agent-session/launch/inventory/host-chat-program-acquisition'
+import { quickWorkspacePickerInputs } from '@/lib/workspace/creation/quick-workspace-agent-selection'
 import { shouldAllowComposerEnterSubmitTarget } from '@/lib/workspace/creation/new-workspace-enter-guard'
 import { isScreenSubmitShortcut } from '@/lib/keyboard/screen-submit-shortcut'
-import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { getWorkspaceComposerInitialFocusTarget } from '@/lib/workspace/creation/workspace-composer-initial-focus'
 import '@/components/sidebar/workspace-creation/folder/folder-workspace-source-repos'
 import { getFolderWorkspacePrimaryActionLabel } from '@/components/sidebar/workspace-creation/folder/folder-workspace-source-selection'
-import { useAgentMenuObservation } from '@/components/agent/launch-menu/use-new-tab-agent-menu-rows'
 import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
+import {
+  getQuickSessionInitialFocusTarget,
+  resolveQuickSessionInitialTargets,
+  shouldAllowQuickSessionPlainEnter
+} from './quick-session-composer-bootstrap'
+import { useComposerModalAgentSelection } from './use-composer-modal-agent-selection'
+import { useQuickSessionComposer } from './use-quick-session-composer'
 
 export default function NewWorkspaceComposerModal(): React.JSX.Element | null {
   const visible = useAppStore((s) => s.activeModal === 'new-workspace-composer')
@@ -99,10 +94,14 @@ function ComposerModalBody({
           }
         }}
         onOpenAutoFocus={(event) => {
-          // Override Radix’s first-tabbable close button with the name/source field for immediate typing.
+          // Override Radix’s first-tabbable close button with the primary composer control.
           event.preventDefault()
           const content = event.currentTarget as HTMLElement
-          getWorkspaceComposerInitialFocusTarget(content)?.focus({ preventScroll: true })
+          const focusTarget =
+            modalData.mode === 'session'
+              ? getQuickSessionInitialFocusTarget(content)
+              : getWorkspaceComposerInitialFocusTarget(content)
+          focusTarget?.focus({ preventScroll: true })
         }}
       >
         <QuickTabBody
@@ -129,6 +128,12 @@ function QuickTabBody({
 }): React.JSX.Element {
   const t = useTranslate()
   const settings = useAppStore((s) => s.settings)
+  const [initialTargets] = useState(() => resolveQuickSessionInitialTargets(modalData))
+  const rememberSessionProjectRef = useRef<() => void>(() => {})
+  const handleCreated = useCallback(() => {
+    rememberSessionProjectRef.current()
+    onClose()
+  }, [onClose])
   const {
     cardProps,
     composerRef,
@@ -146,15 +151,15 @@ function QuickTabBody({
     initialLinkedWorkItem: modalData.linkedWorkItem ?? null,
     initialGitHubWorkItem: modalData.initialGitHubWorkItem ?? null,
     initialTaskSourceContext: modalData.taskSourceContext ?? null,
-    initialWorkspaceTarget: modalData.initialWorkspaceTarget ?? null,
-    initialRepoId: modalData.initialRepoId,
+    initialWorkspaceTarget: initialTargets.initialWorkspaceTarget ?? null,
+    initialRepoId: initialTargets.initialRepoId,
     initialEphemeralVmRecipeId: modalData.initialEphemeralVmRecipeId,
-    initialProjectGroupId: modalData.initialProjectGroupId,
+    initialProjectGroupId: initialTargets.initialProjectGroupId,
     initialWorkspaceStatus: modalData.initialWorkspaceStatus,
     initialParentWorktreeId: modalData.initialParentWorktreeId,
     ...(modalData.initialBaseBranch ? { initialBaseBranch: modalData.initialBaseBranch } : {}),
     persistDraft: false,
-    onCreated: onClose,
+    onCreated: handleCreated,
     isSubmissionCancelled,
     ...(modalData.telemetrySource ? { telemetrySource: modalData.telemetrySource } : {}),
     enableIssueAutomation: modalData.enableIssueAutomation === true
@@ -163,79 +168,18 @@ function QuickTabBody({
   const [agentSettingsOpen, setAgentSettingsOpen] = useState(false)
   const agentSettingsMounted = useLatchedOpen(agentSettingsOpen)
   const agentSettingsInvoker = useRef<HTMLButtonElement | null>(null)
-  // User picks outrank newly detected preferences. Derive from an override so detection stays current without an effect-driven extra commit.
-  const [quickAgentOverride, setQuickAgentOverride] = useState<TuiAgent | null | undefined>(
-    modalData.recovery?.agent
-  )
-  // The picker rows' workspace when known, so the offered list and the rows read one host.
-  const launchWorkspace =
-    cardProps.agentRows?.target.workspace ?? composerLaunchWorkspace(cardProps)
-  const offeredAgentIds = useAgentsOfferedForLaunch(launchWorkspace, cardProps.detectedAgentIds)
-  const detected = cardProps.detectedAgentIds ? [...cardProps.detectedAgentIds] : null
-  const choicePending = (agent: TuiAgent): boolean =>
-    agentChoicePending(useAppStore.getState(), agent, launchWorkspace, detected)
-  const observation = useAgentMenuObservation(
-    cardProps.agentRows?.target ?? null,
-    active && Boolean(cardProps.agentRows),
-    cardProps.agentRows?.detectionTarget,
-    { wakeOnOpen: true }
-  )
-  // The rows' host list governs picks; until a paired server states it, preselect by this client's list.
-  const disabledTuiAgents = observation.preferences.disabledTuiAgents
-  // Pending discovery preserves the existing catalog fallback; current facts settle the default.
-  const preferredQuickAgent = pickQuickWorkspaceAgent(
-    settings?.defaultTuiAgent,
-    cardProps.detectedAgentIds,
-    observation.preferencesInherited ? settings?.disabledTuiAgents : disabledTuiAgents,
-    offeredAgentIds,
-    choicePending
-  )
-  // An explicit pick stays valid where it opens as a chat without its CLI.
-  const resolvedQuickAgentSelection = resolveQuickWorkspaceAgentSelection({
-    quickAgentOverride,
-    preferredQuickAgent,
-    detectedAgentIds: cardProps.detectedAgentIds,
-    offeredAgentIds,
-    selectedChoiceUnresolved: Boolean(quickAgentOverride && choicePending(quickAgentOverride)),
-    disabledTuiAgents
-  })
-  if (resolvedQuickAgentSelection.quickAgentOverride !== quickAgentOverride) {
-    // Repair invalid picks before children render an unavailable option.
-    setQuickAgentOverride(resolvedQuickAgentSelection.quickAgentOverride)
-  }
-  const quickAgent = resolvedQuickAgentSelection.quickAgent
-  const chipAgentIds =
-    offeredAgentIds &&
-    new Set([...offeredAgentIds, ...(quickAgent && choicePending(quickAgent) ? [quickAgent] : [])])
-  // Why keyed by agent: a pick repaired to another agent must not carry the old one's surface.
-  const [quickAgentPick, setQuickAgentPick] = useState<
-    Omit<NonNullable<ComposerModalData['recovery']>, 'note'>
-  >(modalData.recovery ?? { agent: null })
-  const pickerDraft =
-    quickAgentPick.agent === quickAgent && quickAgentPick.contextKey === observation.contextKey
-      ? quickAgentPick.draft
-      : undefined
-  const quickAgentSurface = quickAgentPick.agent === quickAgent ? quickAgentPick.surface : undefined
-  const launchSelection = observation.selectionFor(quickAgent, quickAgentSurface)
-  const createDisabled = formDisabled || !launchSelection.ready
+  const {
+    observation,
+    quickAgent,
+    chipAgentIds,
+    quickAgentPick,
+    pickerDraft,
+    quickAgentSurface,
+    launchSelection,
+    handleQuickAgentChange
+  } = useComposerModalAgentSelection({ modalData, cardProps, settings, active })
 
-  const handleQuickAgentChange = useCallback(
-    (
-      agent: TuiAgent | null,
-      surface?: AgentLaunchSurface,
-      draft?: AgentPickerDraft,
-      entry?: AgentPickerEntry
-    ) => {
-      setQuickAgentOverride(agent)
-      setQuickAgentPick({ agent, surface, draft, entry, contextKey: observation.contextKey })
-    },
-    [observation.contextKey]
-  )
-
-  const handleCreate = useCallback(async (): Promise<void> => {
-    if (createDisabled) {
-      return
-    }
+  const submitWorktreeCreate = useCallback(async (): Promise<void> => {
     await submitQuick(quickAgent, {
       // Blank Terminal is the setup-only create: no agent, and no extra shell beside setup.
       setupOnly: quickAgent === null,
@@ -244,22 +188,12 @@ function QuickTabBody({
         if (isSubmissionCancelled()) {
           return
         }
-        const snapshot = {
-          ...modalData,
-          prefilledName: cardProps.name,
-          initialRepoId: cardProps.repoId,
-          initialBaseBranch: cardProps.baseBranch,
-          initialWorkspaceTarget:
-            cardProps.selectedProjectId && cardProps.selectedRepoExecutionHostId
-              ? {
-                  projectId: cardProps.selectedProjectId,
-                  hostId: cardProps.selectedRepoExecutionHostId,
-                  projectHostSetupId: cardProps.selectedProjectHostSetupId ?? null
-                }
-              : modalData.initialWorkspaceTarget,
-          linkedWorkItem: cardProps.linkedWorkItem,
-          recovery: { ...quickAgentPick, agent: quickAgent, note: cardProps.note }
-        }
+        const snapshot = buildComposerRecoverySnapshot({
+          modalData,
+          cardProps,
+          quickAgent,
+          quickAgentPick
+        })
         toast.error(getWorkspaceCreateErrorToastMessage(formatWorkspaceCreateError(error)), {
           action: {
             label: translate('auto.lib.composerCreateHandoff.reopen', 'Reopen'),
@@ -278,7 +212,6 @@ function QuickTabBody({
       )
     })
   }, [
-    createDisabled,
     quickAgent,
     launchSelection.choice,
     submitQuick,
@@ -288,6 +221,36 @@ function QuickTabBody({
     modalData,
     cardProps
   ])
+
+  const quickSession = useQuickSessionComposer({
+    modalData,
+    cardProps,
+    formDisabled,
+    launchReady: launchSelection.ready,
+    quickAgent,
+    quickAgentSurface,
+    launchChoice: launchSelection.choice,
+    pickerDraft,
+    pickerEntry: quickAgentPick.entry,
+    isSubmissionCancelled,
+    onClose,
+    submitFolderTarget: submitWorktreeCreate
+  })
+  useEffect(() => {
+    rememberSessionProjectRef.current = quickSession.rememberSessionProject
+  }, [quickSession.rememberSessionProject])
+  const createDisabled = quickSession.sessionCreateDisabled
+
+  const handleCreate = useCallback(async (): Promise<void> => {
+    if (createDisabled) {
+      return
+    }
+    if (quickSession.isSessionMode && !quickSession.effectiveUseWorktree) {
+      await quickSession.submitDirectSession()
+      return
+    }
+    await submitWorktreeCreate()
+  }, [createDisabled, quickSession, submitWorktreeCreate])
   const {
     addProjectOpen,
     addProjectMounted,
@@ -305,11 +268,22 @@ function QuickTabBody({
     (option) => option.id === cardProps.selectedProjectId
   )
   const isFolderWorkspaceTarget = selectedProjectOption?.kind === 'project-group'
-  const primaryActionLabel = isFolderWorkspaceTarget
-    ? getFolderWorkspacePrimaryActionLabel(t)
-    : cardProps.selectedRepoIsGit
-      ? t('auto.components.NewWorkspaceComposerModal.createWorktree', 'Create worktree')
-      : t('auto.components.NewWorkspaceComposerModal.createWorkspace', 'Create workspace')
+  const sessionPrimaryLabel = quickSession.effectiveUseWorktree
+    ? t('components.sessions.composer.createWorktreeAndStart', 'Create worktree & start')
+    : t('components.sessions.composer.startSession', 'Start session')
+  const primaryActionLabel = quickSession.isSessionMode
+    ? sessionPrimaryLabel
+    : isFolderWorkspaceTarget
+      ? getFolderWorkspacePrimaryActionLabel(t)
+      : cardProps.selectedRepoIsGit
+        ? t('auto.components.NewWorkspaceComposerModal.createWorktree', 'Create worktree')
+        : t('auto.components.NewWorkspaceComposerModal.createWorkspace', 'Create workspace')
+  const dialogTitle = quickSession.isSessionMode
+    ? t('components.sessions.header.newSession', 'New session')
+    : isFolderWorkspaceTarget
+      ? t('auto.components.sidebar.FolderWorkspaceComposerDialog.title', 'Create Folder Workspace')
+      : primaryActionLabel
+  const compactSessionMode = quickSession.isSessionMode && !quickSession.effectiveUseWorktree
 
   // Let Radix own Escape for the topmost layer. This dialog auto-focuses input, so page-style blur-first handling swallowed its first Escape.
   const nestedDialogOpen = agentSettingsOpen || addProjectOpen || nestedDialogCount > 0
@@ -319,15 +293,13 @@ function QuickTabBody({
       return
     }
     const onKeyDown = (event: KeyboardEvent): void => {
-      // Creation uses the screen submit chord, outside configurable app commands.
-      if (!isScreenSubmitShortcut(event)) {
-        return
-      }
       const target = event.target
-      if (!(target instanceof HTMLElement)) {
-        return
-      }
-      if (!shouldAllowComposerEnterSubmitTarget(target, composerRef.current)) {
+      const matchesSubmit = isScreenSubmitShortcut(event)
+        ? target instanceof HTMLElement &&
+          shouldAllowComposerEnterSubmitTarget(target, composerRef.current)
+        : compactSessionMode &&
+          shouldAllowQuickSessionPlainEnter(event, target, composerRef.current)
+      if (!matchesSubmit) {
         return
       }
       if (createDisabled || composerRef.current?.hasAttribute('data-sparse-preset-editing')) {
@@ -338,7 +310,7 @@ function QuickTabBody({
     }
     addAppKeyListener('keydown', onKeyDown)
     return () => removeAppKeyListener('keydown', onKeyDown)
-  }, [active, composerRef, createDisabled, handleCreate, nestedDialogOpen])
+  }, [active, compactSessionMode, composerRef, createDisabled, handleCreate, nestedDialogOpen])
 
   const hasUnsavedDraft = hasComposerModalUnsavedDraft(cardProps, modalData, pickerDraft)
   const handleManageProjects = useManageProjectsSettingsAction(hasUnsavedDraft)
@@ -347,19 +319,17 @@ function QuickTabBody({
   return (
     <>
       <DialogHeader className="gap-1">
-        <DialogTitle className="text-base font-semibold">
-          {isFolderWorkspaceTarget
-            ? t(
-                'auto.components.sidebar.FolderWorkspaceComposerDialog.title',
-                'Create Folder Workspace'
-              )
-            : primaryActionLabel}
-        </DialogTitle>
+        <DialogTitle>{dialogTitle}</DialogTitle>
         <DialogDescription className="sr-only">
-          {t(
-            'components.newWorkspace.createDescription',
-            'Choose the project and workspace name. Select an agent if you want to start one.'
-          )}
+          {quickSession.isSessionMode
+            ? t(
+                'components.sessions.composer.description',
+                'Choose a project and agent to start a new session.'
+              )
+            : t(
+                'components.newWorkspace.createDescription',
+                'Choose the project and workspace name. Select an agent if you want to start one.'
+              )}
         </DialogDescription>
       </DialogHeader>
       <NewWorkspaceComposerCard
@@ -378,6 +348,13 @@ function QuickTabBody({
         }
         onQuickAgentChange={handleQuickAgentChange}
         {...cardProps}
+        showCreateMultiple={
+          quickSession.isSessionMode
+            ? quickSession.effectiveUseWorktree && cardProps.showCreateMultiple
+            : cardProps.showCreateMultiple
+        }
+        creating={quickSession.sessionCreating}
+        createError={quickSession.sessionCreateError ?? cardProps.createError}
         // Chips list offered agents, keeping a pick whose chat is still being learned.
         detectedAgentIds={chipAgentIds}
         createDisabled={createDisabled}
@@ -393,6 +370,8 @@ function QuickTabBody({
             : undefined
         }
         primaryActionLabel={primaryActionLabel}
+        primaryButtonText={quickSession.isSessionMode ? sessionPrimaryLabel : undefined}
+        sessionMode={quickSession.sessionCardMode}
         onOpenAgentSettings={(invoker) => {
           agentSettingsInvoker.current = invoker
           setAgentSettingsOpen(true)

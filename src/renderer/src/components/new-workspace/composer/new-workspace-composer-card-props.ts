@@ -25,6 +25,7 @@ import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-ag
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 
 import type { EphemeralVmRecipeOption } from '../run-target/run-target-options'
+import type { QuickSessionCardModeProps } from './NewSessionWorktreeToggleSection'
 
 export type RepoOption = React.ComponentProps<typeof RepoCombobox>['repos'][number]
 
@@ -73,6 +74,8 @@ export type NewWorkspaceComposerCardProps = {
   allowSmartNameAddProject?: boolean
   smartNameRepoSwitchTarget?: 'project' | 'task-source'
   primaryActionLabel: string
+  primaryButtonText?: string
+  sessionMode?: QuickSessionCardModeProps
   projectLabel?: string
   projectPlaceholder?: string
   emptyProjectMessage?: string

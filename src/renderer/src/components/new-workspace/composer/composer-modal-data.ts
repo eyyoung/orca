@@ -63,3 +63,37 @@ export function hasComposerModalUnsavedDraft(
     Boolean(pickerDraft?.pendingArguments?.trim() || pickerDraft?.arguments?.trim())
   )
 }
+
+export function buildComposerRecoverySnapshot(args: {
+  modalData: ComposerModalData
+  cardProps: {
+    name: string
+    repoId: string
+    baseBranch?: string
+    selectedProjectId?: string | null
+    selectedRepoExecutionHostId?: WorkspaceCreationTargetHint['hostId'] | null
+    selectedProjectHostSetupId?: string | null
+    linkedWorkItem: LinkedWorkItemSummary | null
+    note: string
+  }
+  quickAgent: TuiAgent | null
+  quickAgentPick: Omit<NonNullable<ComposerModalData['recovery']>, 'note'>
+}): ComposerModalData {
+  const { modalData, cardProps, quickAgent, quickAgentPick } = args
+  return {
+    ...modalData,
+    prefilledName: cardProps.name,
+    initialRepoId: cardProps.repoId,
+    initialBaseBranch: cardProps.baseBranch,
+    initialWorkspaceTarget:
+      cardProps.selectedProjectId && cardProps.selectedRepoExecutionHostId
+        ? {
+            projectId: cardProps.selectedProjectId,
+            hostId: cardProps.selectedRepoExecutionHostId,
+            projectHostSetupId: cardProps.selectedProjectHostSetupId ?? null
+          }
+        : modalData.initialWorkspaceTarget,
+    linkedWorkItem: cardProps.linkedWorkItem,
+    recovery: { ...quickAgentPick, agent: quickAgent, note: cardProps.note }
+  }
+}

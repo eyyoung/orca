@@ -136,6 +136,7 @@ export const launchSourceSchema = lazyZodSchema(() =>
     'tab_bar_quick_launch',
     'task_page',
     'new_workspace_composer',
+    'global_sessions_composer',
     'workspace_jump_palette',
     'shortcut',
     'onboarding',

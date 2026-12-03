@@ -7,46 +7,19 @@ import type { DetectedWorktreeListResult, Worktree } from '../../../../../../sha
 import { relativePathInsideRoot } from '../../../../../../shared/file-access/cross-platform-path'
 import { markOnboardingProjectAdded } from '@/components/onboarding/onboarding-project-checklist'
 import { finalizeImportedRepoAfterSkip } from './add-repo-skip-finalization'
+import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import {
-  parseExecutionHostId,
-  type ExecutionHostId
-} from '../../../../../../shared/execution-host/execution-host'
+  getProjectDefaultCheckout,
+  getProjectWorktreesForHost
+} from '@/lib/workspace/catalog/project-default-checkout'
 import {
   selectDetectedWorktreesByRepo,
   selectWorktreesByRepo
 } from '@/store/workspaces/catalog/workspace-record-fields'
 
+export { getProjectDefaultCheckout }
+
 type DefaultCheckoutHandoffReason = EventProps<'add_repo_default_checkout_handoff'>['reason']
-
-export function getProjectDefaultCheckout(worktrees: readonly Worktree[]): Worktree | null {
-  return worktrees.find((worktree) => worktree.isMainWorktree) ?? null
-}
-
-function getProjectWorktreesForHost<T extends Worktree>(
-  worktrees: readonly T[],
-  executionHostId?: ExecutionHostId
-): T[] {
-  if (!executionHostId) {
-    return [...worktrees]
-  }
-  const parsedHost = parseExecutionHostId(executionHostId)
-  return worktrees.filter((worktree) => {
-    if (parsedHost?.kind === 'runtime') {
-      if (worktree.runtimeOwnerEnvironmentId) {
-        return worktree.runtimeOwnerEnvironmentId === parsedHost.environmentId
-      }
-      // Colliding repo IDs may carry only hostId, so match runtime-qualified hosts too.
-      return worktree.hostId === executionHostId
-    }
-    if (worktree.runtimeOwnerEnvironmentId) {
-      return false
-    }
-    if (worktree.hostId) {
-      return worktree.hostId === executionHostId
-    }
-    return executionHostId === 'local'
-  })
-}
 
 function ownerRefreshOptions(executionHostId?: ExecutionHostId) {
   return {
