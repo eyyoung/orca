@@ -48,7 +48,9 @@ export function createAgentStatusWorktreeDropActions(
           [
             ...Object.keys(s.acknowledgedAgentsByPaneKey),
             ...Object.keys(s.activityClearedAtByPaneKey),
-            ...Object.keys(s.manuallyUnreadTurnsByPaneKey)
+            ...Object.keys(s.manuallyUnreadTurnsByPaneKey),
+            ...Object.keys(s.sessionCompletedAtByPaneKey),
+            ...Object.keys(s.lastSessionUserActivityAtByPaneKey)
           ].filter(
             (key) =>
               !paneSurvives && (paneKeyMatchesAnyTabPrefix(key, tabPrefixes) || liveKeySet.has(key))
@@ -57,23 +59,34 @@ export function createAgentStatusWorktreeDropActions(
         const nextAck = removePaneKeys(s.acknowledgedAgentsByPaneKey, activityStateKeys)
         const nextClearedAt = removePaneKeys(s.activityClearedAtByPaneKey, activityStateKeys)
         const nextManualUnread = removePaneKeys(s.manuallyUnreadTurnsByPaneKey, activityStateKeys)
+        const nextCompletedAt = removePaneKeys(s.sessionCompletedAtByPaneKey, activityStateKeys)
+        const nextUserActivity = removePaneKeys(
+          s.lastSessionUserActivityAtByPaneKey,
+          activityStateKeys
+        )
+        const activityPatch = {
+          ...(nextAck !== s.acknowledgedAgentsByPaneKey
+            ? { acknowledgedAgentsByPaneKey: nextAck }
+            : {}),
+          ...(nextClearedAt !== s.activityClearedAtByPaneKey
+            ? { activityClearedAtByPaneKey: nextClearedAt }
+            : {}),
+          ...(nextManualUnread !== s.manuallyUnreadTurnsByPaneKey
+            ? { manuallyUnreadTurnsByPaneKey: nextManualUnread }
+            : {}),
+          ...(nextCompletedAt !== s.sessionCompletedAtByPaneKey
+            ? { sessionCompletedAtByPaneKey: nextCompletedAt }
+            : {}),
+          ...(nextUserActivity !== s.lastSessionUserActivityAtByPaneKey
+            ? { lastSessionUserActivityAtByPaneKey: nextUserActivity }
+            : {})
+        }
         if (
           liveKeys.length === 0 &&
           launchConfigKeys.length === 0 &&
           !migrationUnsupported.changed
         ) {
-          const cleanupPatch = {
-            ...(nextAck !== s.acknowledgedAgentsByPaneKey
-              ? { acknowledgedAgentsByPaneKey: nextAck }
-              : {}),
-            ...(nextClearedAt !== s.activityClearedAtByPaneKey
-              ? { activityClearedAtByPaneKey: nextClearedAt }
-              : {}),
-            ...(nextManualUnread !== s.manuallyUnreadTurnsByPaneKey
-              ? { manuallyUnreadTurnsByPaneKey: nextManualUnread }
-              : {})
-          }
-          return Object.keys(cleanupPatch).length > 0 ? cleanupPatch : s
+          return Object.keys(activityPatch).length > 0 ? activityPatch : s
         }
         hadLive = liveKeys.length > 0
         const nextLive = removePaneKeys(s.agentStatusByPaneKey, liveKeySet)
@@ -91,15 +104,7 @@ export function createAgentStatusWorktreeDropActions(
           agentStatusByPaneKey: nextLive,
           agentLaunchConfigByPaneKey: nextLaunchConfigs,
           migrationUnsupportedByPtyId: migrationUnsupported.next,
-          ...(nextAck !== s.acknowledgedAgentsByPaneKey
-            ? { acknowledgedAgentsByPaneKey: nextAck }
-            : {}),
-          ...(nextClearedAt !== s.activityClearedAtByPaneKey
-            ? { activityClearedAtByPaneKey: nextClearedAt }
-            : {}),
-          ...(nextManualUnread !== s.manuallyUnreadTurnsByPaneKey
-            ? { manuallyUnreadTurnsByPaneKey: nextManualUnread }
-            : {}),
+          ...activityPatch,
           agentStatusEpoch:
             hadLive || migrationUnsupported.changed ? s.agentStatusEpoch + 1 : s.agentStatusEpoch,
           sortEpoch: hadLive || migrationUnsupported.changed ? s.sortEpoch + 1 : s.sortEpoch

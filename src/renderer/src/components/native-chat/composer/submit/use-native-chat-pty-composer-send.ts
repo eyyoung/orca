@@ -51,6 +51,7 @@ export function useNativeChatPtyComposerSend(args: {
   answerCommandLocally?: NativeChatLocalCommandAnswer
   onSubmitted?: () => void
   sessionOptionsSurface: NativeChatPtySessionOptionsSurface | null
+  paneKey?: string
   terminalTabId: string
   trackPendingSend: NativeChatSendLifecycle['trackPendingSend']
   setDraft: (value: string) => void
@@ -160,6 +161,9 @@ export function useNativeChatPtyComposerSend(args: {
             })
           }
         }
+      }
+      if (args.paneKey) {
+        useAppStore.getState().noteSessionUserActivity(args.paneKey)
       }
       emitNativeChatMessageSent({
         agent: args.agent,

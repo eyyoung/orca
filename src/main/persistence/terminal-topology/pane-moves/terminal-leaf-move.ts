@@ -220,7 +220,8 @@ export function planTerminalLeafMove(
 const PANE_KEYED_UI_RECORDS = [
   'acknowledgedAgentsByPaneKey',
   'activityClearedAtByPaneKey',
-  'manuallyUnreadTurnsByPaneKey'
+  'manuallyUnreadTurnsByPaneKey',
+  'sessionCompletedAtByPaneKey'
 ] as const
 
 type PaneAddress = { tabId: string; leafId: string }

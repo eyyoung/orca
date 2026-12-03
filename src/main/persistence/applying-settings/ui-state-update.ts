@@ -35,11 +35,13 @@ import {
 } from '../../credentials/protected-secret-persistence'
 import {
   normalizeGroupBy,
+  normalizePreferredSidebarBody,
   normalizeProjectOrderBy,
   normalizeNotificationsMutedByWorktree,
   normalizeRightSidebarExplorerView,
   normalizeRightSidebarTab,
   normalizeShowDotfilesByWorktree,
+  normalizeSidebarBody,
   normalizeSortBy
 } from './ui-selection-normalization'
 import {
@@ -82,6 +84,12 @@ export function updatePersistedUI(
   if (durableUpdates.activityClearedAtByPaneKey !== undefined) {
     durableUpdates.activityClearedAtByPaneKey = capActivityReadMarks(
       durableUpdates.activityClearedAtByPaneKey,
+      Date.now()
+    )
+  }
+  if (durableUpdates.sessionCompletedAtByPaneKey !== undefined) {
+    durableUpdates.sessionCompletedAtByPaneKey = capActivityReadMarks(
+      durableUpdates.sessionCompletedAtByPaneKey,
       Date.now()
     )
   }
@@ -139,6 +147,20 @@ export function updatePersistedUI(
       ? normalizeProjectOrderBy(sanitizedUpdates.projectOrderBy)
       : normalizeProjectOrderBy(operations.state.ui?.projectOrderBy),
     activeView: currentUI.activeView,
+    sidebarBody:
+      sanitizedUpdates.sidebarBody !== undefined
+        ? normalizeSidebarBody(sanitizedUpdates.sidebarBody)
+        : normalizeSidebarBody(operations.state.ui?.sidebarBody),
+    preferredSidebarBody:
+      sanitizedUpdates.preferredSidebarBody !== undefined
+        ? normalizePreferredSidebarBody(sanitizedUpdates.preferredSidebarBody)
+        : sanitizedUpdates.sidebarBody === 'workspaces' ||
+            sanitizedUpdates.sidebarBody === 'sessions'
+          ? sanitizedUpdates.sidebarBody
+          : normalizePreferredSidebarBody(
+              operations.state.ui?.preferredSidebarBody,
+              operations.state.ui?.sidebarBody
+            ),
     rightSidebarTab: nextRightSidebarTab,
     rightSidebarExplorerView: nextRightSidebarExplorerView,
     worktreeCardProperties:

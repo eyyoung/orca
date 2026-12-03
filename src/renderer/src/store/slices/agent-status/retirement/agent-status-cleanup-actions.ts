@@ -117,6 +117,15 @@ export function createAgentStatusCleanupActions(
           'manuallyUnreadTurnsByPaneKey',
           paneKey
         )
+        const nextCompletedAt = removeChatReadMark(
+          s.sessionCompletedAtByPaneKey,
+          'sessionCompletedAtByPaneKey',
+          paneKey
+        )
+        const nextUserActivity = removePaneKeys(
+          s.lastSessionUserActivityAtByPaneKey,
+          new Set([paneKey])
+        )
         return {
           agentStatusByPaneKey: next,
           ...processRetirement.patch,
@@ -128,6 +137,12 @@ export function createAgentStatusCleanupActions(
             : {}),
           ...(nextManualUnread !== s.manuallyUnreadTurnsByPaneKey
             ? { manuallyUnreadTurnsByPaneKey: nextManualUnread }
+            : {}),
+          ...(nextCompletedAt !== s.sessionCompletedAtByPaneKey
+            ? { sessionCompletedAtByPaneKey: nextCompletedAt }
+            : {}),
+          ...(nextUserActivity !== s.lastSessionUserActivityAtByPaneKey
+            ? { lastSessionUserActivityAtByPaneKey: nextUserActivity }
             : {}),
           agentStatusEpoch: s.agentStatusEpoch + 1,
           sortEpoch: s.sortEpoch + 1
@@ -151,7 +166,9 @@ export function createAgentStatusCleanupActions(
       const hasPaneActivityState = [
         current.acknowledgedAgentsByPaneKey,
         current.activityClearedAtByPaneKey,
-        current.manuallyUnreadTurnsByPaneKey
+        current.manuallyUnreadTurnsByPaneKey,
+        current.sessionCompletedAtByPaneKey,
+        current.lastSessionUserActivityAtByPaneKey
       ].some((record) => Object.keys(record).some((key) => key.startsWith(prefix)))
       if (
         toRemove.length === 0 &&
@@ -180,6 +197,14 @@ export function createAgentStatusCleanupActions(
           s.manuallyUnreadTurnsByPaneKey,
           tabIdPrefix
         )
+        const nextCompletedAt = removePaneKeysByTabPrefix(
+          s.sessionCompletedAtByPaneKey,
+          tabIdPrefix
+        )
+        const nextUserActivity = removePaneKeysByTabPrefix(
+          s.lastSessionUserActivityAtByPaneKey,
+          tabIdPrefix
+        )
         return {
           agentStatusByPaneKey: next,
           agentLaunchConfigByPaneKey: nextLaunchConfigs,
@@ -192,6 +217,12 @@ export function createAgentStatusCleanupActions(
             : {}),
           ...(nextManualUnread !== s.manuallyUnreadTurnsByPaneKey
             ? { manuallyUnreadTurnsByPaneKey: nextManualUnread }
+            : {}),
+          ...(nextCompletedAt !== s.sessionCompletedAtByPaneKey
+            ? { sessionCompletedAtByPaneKey: nextCompletedAt }
+            : {}),
+          ...(nextUserActivity !== s.lastSessionUserActivityAtByPaneKey
+            ? { lastSessionUserActivityAtByPaneKey: nextUserActivity }
             : {}),
           agentStatusEpoch: s.agentStatusEpoch + 1,
           sortEpoch: s.sortEpoch + 1

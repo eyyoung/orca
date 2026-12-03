@@ -2,6 +2,11 @@ import { CHAT_READ_MARK_FIELDS } from '../../../../../shared/agent-session/view/
 import { capPaneKeyTimestampRecord } from '../../../../../shared/agent-session/view/pane-key-timestamp-record'
 import { chatPaneKey } from '../../../../../shared/agent-session/view/structured-agent-session-projection'
 import {
+  isTerminalLeafId,
+  makePaneKey
+} from '../../../../../shared/workspace-layout/stable-pane-id'
+import { collectLeafIds } from '../../../../../shared/workspace-layout/terminal-topology/terminal-pane-layout-tree'
+import {
   adoptChatReadMarkAliases,
   capWebChatReadMarkRecord,
   indexLoadedChatReadMarks
@@ -30,6 +35,30 @@ export function livePaneKeysToRetain(state: AppState): Record<string, number> | 
         if (tab.contentType === 'agent-session') {
           retained ??= {}
           retained[chatPaneKey(tab.entityId)] = 1
+        }
+      }
+    }
+  }
+  if (state.tabsByWorktree && state.terminalLayoutsByTabId) {
+    for (const tabs of Object.values(state.tabsByWorktree)) {
+      for (const tab of tabs) {
+        if (tab.launchAgent === undefined) {
+          continue
+        }
+        const layout = state.terminalLayoutsByTabId[tab.id]
+        const leafId =
+          (tab.agentLaunchPane?.leafId && isTerminalLeafId(tab.agentLaunchPane.leafId)
+            ? tab.agentLaunchPane.leafId
+            : null) ??
+          (layout?.chatLeafId && isTerminalLeafId(layout.chatLeafId) ? layout.chatLeafId : null) ??
+          (layout?.activeLeafId && isTerminalLeafId(layout.activeLeafId)
+            ? layout.activeLeafId
+            : null) ??
+          collectLeafIds(layout?.root ?? null).find(isTerminalLeafId) ??
+          null
+        if (leafId) {
+          retained ??= {}
+          retained[makePaneKey(tab.id, leafId)] = 1
         }
       }
     }

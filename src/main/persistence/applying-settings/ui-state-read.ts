@@ -26,11 +26,13 @@ import { normalizeContextualTourIds } from '../../../shared/feature-education/co
 import { normalizeFeatureInteractions } from '../../../shared/feature-education/interactions/feature-interactions'
 import {
   normalizeGroupBy,
+  normalizePreferredSidebarBody,
   normalizeProjectOrderBy,
   normalizeNotificationsMutedByWorktree,
   normalizeRightSidebarExplorerView,
   normalizeRightSidebarTab,
   normalizeShowDotfilesByWorktree,
+  normalizeSidebarBody,
   normalizeSortBy
 } from './ui-selection-normalization'
 import { stripMainOwnedTelemetryMarkerFromUI } from './ui-interaction-merge'
@@ -43,6 +45,11 @@ export function getPersistedUI(
   return {
     ...getDefaultUIState(),
     ...uiState,
+    sidebarBody: normalizeSidebarBody(state.ui?.sidebarBody),
+    preferredSidebarBody: normalizePreferredSidebarBody(
+      state.ui?.preferredSidebarBody,
+      state.ui?.sidebarBody
+    ),
     groupBy: normalizeGroupBy(state.ui?.groupBy),
     sortBy: normalizeSortBy(state.ui?.sortBy),
     projectOrderBy: normalizeProjectOrderBy(state.ui?.projectOrderBy),

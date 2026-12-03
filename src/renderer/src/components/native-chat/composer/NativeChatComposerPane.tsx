@@ -212,6 +212,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
     // What option commands and PTY sends share to reach, and read, the agent's input line.
     const ptyCommandTarget = {
       agent,
+      paneKey,
       disabled,
       resolveTarget,
       onSlashCommand,
@@ -223,7 +224,6 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       terminalTabId,
       targetPtyId,
       onSwitchToTerminal,
-      paneKey,
       structuredTransport
     })
     const contextUsageSummary = useNativeChatContextUsageSummary(structuredTransport)

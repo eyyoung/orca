@@ -3371,6 +3371,12 @@
         }
       }
     },
+    "sessions": {
+      "completion": {
+        "markedCount_one": "Marked {{count}} session as done",
+        "markedCount_other": "Marked {{count}} sessions as done"
+      }
+    },
     "settings": {
       "workspaceCleanup": {
         "activity": {

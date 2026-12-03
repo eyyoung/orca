@@ -2,11 +2,13 @@ import type { StoredAgentAttentionUnread } from '@/attention/agent-attention-con
 import { emitAgentSubjectReads } from '@/attention/agent-subject-read-actions'
 import { readManualUnreadProtectionTurn } from '@/attention/agent-attention-acknowledgement'
 import { recordDraft } from '@/store/record-transitions/keyed-record-transitions'
+import { capPaneKeyTimestampRecord } from '../../../../../shared/agent-session/view/pane-key-timestamp-record'
 import {
   deleteChatReadMark,
   deleteChatReadMarkAliases,
   readWebChatMark
 } from '../agent-status/structured-sessions/chat-read-mark-aliases'
+import { livePaneKeysToRetain } from './hydrate-chat-read-marks'
 import type { UISlice, UISliceGet, UISliceSet } from './ui-slice-contract'
 import {
   collectAcknowledgedAgentNotificationId,
@@ -24,6 +26,10 @@ type ActivityActions = Pick<
   | 'applyActivityClearedAt'
   | 'manuallyUnreadTurnsByPaneKey'
   | 'clearManuallyUnreadTurns'
+  | 'sessionCompletedAtByPaneKey'
+  | 'applySessionCompletedAt'
+  | 'lastSessionUserActivityAtByPaneKey'
+  | 'noteSessionUserActivity'
 >
 
 const ACKNOWLEDGEMENT_REFRESH_MS = 24 * 60 * 60 * 1000
@@ -150,6 +156,55 @@ export function createUiActivityActions(set: UISliceSet, _get: UISliceGet): Acti
         }
         const next = cleared.finish()
         return next === s.activityClearedAtByPaneKey ? s : { activityClearedAtByPaneKey: next }
+      }),
+    sessionCompletedAtByPaneKey: {},
+    applySessionCompletedAt: (patch) =>
+      set((s) => {
+        const completed = recordDraft(s.sessionCompletedAtByPaneKey)
+        for (const [key, value] of Object.entries(patch)) {
+          if (value === null) {
+            deleteChatReadMark(completed, 'sessionCompletedAtByPaneKey', key)
+          } else if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+            deleteChatReadMarkAliases(completed, 'sessionCompletedAtByPaneKey', key)
+            completed.set(key, value)
+          }
+        }
+        const next = completed.finish()
+        if (next === s.sessionCompletedAtByPaneKey) {
+          return s
+        }
+        return {
+          sessionCompletedAtByPaneKey: capPaneKeyTimestampRecord(next, livePaneKeysToRetain(s))
+        }
+      }),
+    lastSessionUserActivityAtByPaneKey: {},
+    noteSessionUserActivity: (paneKey, at = Date.now()) =>
+      set((s) => {
+        if (!paneKey || !Number.isFinite(at) || at <= 0) {
+          return s
+        }
+        const prevActivity = s.lastSessionUserActivityAtByPaneKey[paneKey] ?? 0
+        const nextActivity =
+          at > prevActivity
+            ? { ...s.lastSessionUserActivityAtByPaneKey, [paneKey]: at }
+            : s.lastSessionUserActivityAtByPaneKey
+        const completed = recordDraft(s.sessionCompletedAtByPaneKey)
+        deleteChatReadMark(completed, 'sessionCompletedAtByPaneKey', paneKey)
+        const nextCompleted = completed.finish()
+        if (
+          nextActivity === s.lastSessionUserActivityAtByPaneKey &&
+          nextCompleted === s.sessionCompletedAtByPaneKey
+        ) {
+          return s
+        }
+        return {
+          ...(nextActivity !== s.lastSessionUserActivityAtByPaneKey
+            ? { lastSessionUserActivityAtByPaneKey: nextActivity }
+            : {}),
+          ...(nextCompleted !== s.sessionCompletedAtByPaneKey
+            ? { sessionCompletedAtByPaneKey: nextCompleted }
+            : {})
+        }
       })
   }
 }

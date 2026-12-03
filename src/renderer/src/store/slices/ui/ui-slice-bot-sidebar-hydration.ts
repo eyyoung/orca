@@ -9,7 +9,11 @@ import { hydrateAgentReadState } from './ui-slice-hydration-values'
 import { withActivityMarkSeeds } from '../../../../../shared/agent-status/activity-marks/activity-mark-seeds'
 
 // Why re-exported: hydration actions import both on one line, keeping that file within max-lines.
-export { hydrateOneShotNoticesSeen, sanitizeTaskResumeState } from './ui-slice-hydration-values'
+export {
+  hydrateGlobalSessionsState,
+  hydrateOneShotNoticesSeen,
+  sanitizeTaskResumeState
+} from './ui-slice-hydration-values'
 
 export function hydrateBotSidebarState(
   ui: PersistedUIState,

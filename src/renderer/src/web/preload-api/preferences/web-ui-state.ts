@@ -74,6 +74,8 @@ export function mergeHostWebUIState(
     manualRepoOrder: local.manualRepoOrder,
     workspaceHostOrder: local.workspaceHostOrder,
     sidebarOpen: local.sidebarOpen,
+    sidebarBody: local.sidebarBody,
+    preferredSidebarBody: local.preferredSidebarBody,
     uiZoomLevel: local.uiZoomLevel,
     activityBarPosition: local.activityBarPosition,
     activityBarOrder: local.activityBarOrder,
@@ -93,6 +95,11 @@ export function mergeHostWebUIState(
     agentsGroupBy: local.agentsGroupBy,
     activityClearedAtByPaneKey: local.activityClearedAtByPaneKey,
     manuallyUnreadTurnsByPaneKey: local.manuallyUnreadTurnsByPaneKey,
+    sessionCompletedAtByPaneKey: local.sessionCompletedAtByPaneKey,
+    sessionsShowChildAgents: local.sessionsShowChildAgents,
+    sessionsShowBotSessions: local.sessionsShowBotSessions,
+    sessionsCompactMode: local.sessionsCompactMode,
+    lastQuickSessionProjectId: local.lastQuickSessionProjectId,
     wslMovedSectionCollapsed: local.wslMovedSectionCollapsed,
     hiddenWslMovedProjectKeys: local.hiddenWslMovedProjectKeys
   } satisfies Record<PairingLocalUiField, unknown> & Partial<PersistedUIState>

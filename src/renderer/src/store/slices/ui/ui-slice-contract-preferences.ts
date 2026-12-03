@@ -9,7 +9,9 @@ import type {
 import type {
   AgentActivityDisplayMode,
   ManualRepoOrderEntry,
+  PreferredSidebarBody,
   ProjectOrderBy,
+  SidebarBody,
   StatusBarItem,
   WorktreeCardMode,
   WorktreeCardProperty,
@@ -34,7 +36,8 @@ import type { BotItemActivityMark } from '../../../../../shared/bots/bot-item-ac
 export type UISlicePreferences = {
   gitGraphFiltersByWorktree?: PersistedUIState['gitGraphFiltersByWorktree']
   /** Which list the sidebar body shows. Navigator-only; does not change the active view. */
-  sidebarBody: 'workspaces' | 'agents'
+  sidebarBody: SidebarBody
+  preferredSidebarBody: PreferredSidebarBody
   setSidebarBody: (body: UISlicePreferences['sidebarBody']) => void
   groupBy: 'none' | 'workspace-status' | 'repo' | 'pr-status'
   setGroupBy: (g: UISlicePreferences['groupBy']) => void
@@ -118,6 +121,18 @@ export type UISlicePreferences = {
   setAgentsReadFilter: (v: ThreadReadFilter) => void
   agentsGroupBy: ActivityGroupBy
   setAgentsGroupBy: (v: ActivityGroupBy) => void
+  sessionsShowChildAgents: boolean
+  setSessionsShowChildAgents: (v: boolean) => void
+  sessionsShowBotSessions: boolean
+  setSessionsShowBotSessions: (v: boolean) => void
+  sessionsCompactMode: boolean
+  setSessionsCompactMode: (v: boolean) => void
+  /** Session-only collapse memory for the Global Sessions Completed section; resets to true on cold start. */
+  sessionsCompletedSectionCollapsed: boolean
+  setSessionsCompletedSectionCollapsed: (collapsed: boolean) => void
+  toggleSessionsCompletedSectionCollapsed: () => void
+  lastQuickSessionProjectId: string | null
+  setLastQuickSessionProjectId: (repoId: string | null) => void
   collapsedGroups: Set<string>
   toggleCollapsedGroup: (key: string) => void
   setCollapsedGroups: (keys: Set<string>) => void

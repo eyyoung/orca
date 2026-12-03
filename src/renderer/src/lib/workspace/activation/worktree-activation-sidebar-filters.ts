@@ -24,8 +24,8 @@ export function isWorktreeInHiddenProject(wt: Pick<Worktree, 'repoId' | 'hostId'
 /** Lifts the workspace-list filters hiding an activated worktree; its reveal needs the card rendered, else it silently no-ops. */
 export function liftSidebarFiltersHidingWorktree(wt: Worktree): void {
   const state = useAppStore.getState()
-  // Not in the activity view: the reveal is skipped there, so lifting would only discard filters.
-  if (state.sidebarBody === 'agents') {
+  // Only workspaces view mounts the worktree list; lifting filters in sessions/activity would discard them without revealing.
+  if (state.sidebarBody !== 'workspaces') {
     return
   }
   revealRepoInProjectFilter(state, wt.repoId)

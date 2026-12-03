@@ -14,6 +14,7 @@ export type ChatReadMarkField =
   | 'acknowledgedAgentsByPaneKey'
   | 'activityClearedAtByPaneKey'
   | 'manuallyUnreadTurnsByPaneKey'
+  | 'sessionCompletedAtByPaneKey'
 
 export type ChatReadMarks = Record<ChatReadMarkField, Record<string, number>>
 export type ChatReadMarkAliases = Partial<Record<ChatReadMarkField, Set<string>>>
@@ -23,7 +24,8 @@ export type ChatReadMarkMatches = Map<string, string | null>
 export const CHAT_READ_MARK_FIELDS: readonly ChatReadMarkField[] = [
   'acknowledgedAgentsByPaneKey',
   'activityClearedAtByPaneKey',
-  'manuallyUnreadTurnsByPaneKey'
+  'manuallyUnreadTurnsByPaneKey',
+  'sessionCompletedAtByPaneKey'
 ]
 
 export const paneKeyLeaf = (key: string): string => key.slice(key.lastIndexOf(':') + 1)

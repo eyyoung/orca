@@ -125,6 +125,8 @@ export const UiUpdateFields = lazyZodSchema(() =>
       activeView: TopLevelViewSchema.optional(),
       sidebarWidth: z.number().finite().optional(),
       sidebarOpen: z.boolean().optional(),
+      sidebarBody: z.enum(['workspaces', 'sessions', 'agents']).optional(),
+      preferredSidebarBody: z.enum(['workspaces', 'sessions']).optional(),
       rightSidebarOpen: z.boolean().optional(),
       rightSidebarTab: RightSidebarTabParam.optional(),
       rightSidebarExplorerView: z.enum(['files', 'search']).optional(),
@@ -161,6 +163,10 @@ export const UiUpdateFields = lazyZodSchema(() =>
       agentsShowSearch: z.boolean().optional(),
       agentsReadFilter: z.enum(THREAD_READ_FILTER_VALUES).optional(),
       agentsGroupBy: z.enum(ACTIVITY_GROUP_BY_VALUES).optional(),
+      sessionsShowChildAgents: z.boolean().optional(),
+      sessionsShowBotSessions: z.boolean().optional(),
+      sessionsCompactMode: z.boolean().optional(),
+      lastQuickSessionProjectId: NullableString.optional(),
       workspaceHostOrder: z.array(z.string()).optional(),
       automationHostFilter: z
         .union([
@@ -214,6 +220,7 @@ export const UiUpdateFields = lazyZodSchema(() =>
       acknowledgedAgentsByPaneKey: z.record(z.string(), z.number().finite()).optional(),
       activityClearedAtByPaneKey: z.record(z.string(), z.number().finite()).optional(),
       manuallyUnreadTurnsByPaneKey: z.record(z.string(), z.number().finite()).optional(),
+      sessionCompletedAtByPaneKey: z.record(z.string(), z.number().finite()).optional(),
       browserDefaultUrl: NullableString.optional(),
       browserDefaultSearchEngine: z
         .enum(['google', 'duckduckgo', 'bing', 'kagi'])

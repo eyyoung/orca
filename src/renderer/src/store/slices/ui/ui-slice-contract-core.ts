@@ -182,6 +182,12 @@ export type UISliceCore = {
   /** Session-local protection for turns explicitly marked unread. */
   manuallyUnreadTurnsByPaneKey: Record<string, number>
   clearManuallyUnreadTurns: (paneKeys: string[]) => void
+  /** Per-pane completion watermarks for Global Sessions; independent of Activity inbox cutoffs. */
+  sessionCompletedAtByPaneKey: Record<string, number>
+  applySessionCompletedAt: (patch: Record<string, number | null>) => void
+  /** In-memory optimistic user send/queue timestamps by pane key for Global Sessions recency. */
+  lastSessionUserActivityAtByPaneKey: Record<string, number>
+  noteSessionUserActivity: (paneKey: string, at?: number) => void
   activeView: TopLevelView
   previousViewBeforeTasks: Exclude<UiViewHistory, 'tasks'>
   previousViewBeforeSettings: Exclude<UiViewHistory, 'settings'>

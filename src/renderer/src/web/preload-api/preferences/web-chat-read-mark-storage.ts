@@ -18,18 +18,23 @@ import {
 import { isPlainPersistedRecord } from '@/store/slices/ui/ui-slice-hydration-sanitizers'
 import { UI_STORAGE_KEY, readJson, writeJson } from '../web-storage'
 
-type WebChatReadMarkField = 'activityClearedAtByPaneKey' | 'manuallyUnreadTurnsByPaneKey'
+type WebChatReadMarkField =
+  | 'activityClearedAtByPaneKey'
+  | 'manuallyUnreadTurnsByPaneKey'
+  | 'sessionCompletedAtByPaneKey'
 export type WebChatReadMarks = Pick<ChatReadMarks, WebChatReadMarkField>
 
 export const WEB_CHAT_READ_MARK_FIELDS: readonly WebChatReadMarkField[] = [
   'activityClearedAtByPaneKey',
-  'manuallyUnreadTurnsByPaneKey'
+  'manuallyUnreadTurnsByPaneKey',
+  'sessionCompletedAtByPaneKey'
 ]
 
 function webChatReadMarkRecords(stored: Record<string, unknown>): WebChatReadMarks {
   return {
     activityClearedAtByPaneKey: readPaneKeyTimestampRecord(stored.activityClearedAtByPaneKey),
-    manuallyUnreadTurnsByPaneKey: readPaneKeyTimestampRecord(stored.manuallyUnreadTurnsByPaneKey)
+    manuallyUnreadTurnsByPaneKey: readPaneKeyTimestampRecord(stored.manuallyUnreadTurnsByPaneKey),
+    sessionCompletedAtByPaneKey: readPaneKeyTimestampRecord(stored.sessionCompletedAtByPaneKey)
   }
 }
 
@@ -73,7 +78,8 @@ export function rebaseWebChatReadMarks(
 ): { marks: WebChatReadMarks; changed: boolean } {
   const marks: WebChatReadMarks = {
     activityClearedAtByPaneKey: stored.activityClearedAtByPaneKey,
-    manuallyUnreadTurnsByPaneKey: stored.manuallyUnreadTurnsByPaneKey
+    manuallyUnreadTurnsByPaneKey: stored.manuallyUnreadTurnsByPaneKey,
+    sessionCompletedAtByPaneKey: stored.sessionCompletedAtByPaneKey
   }
   let changed = false
   confirmChatReadMarkMatches(marks)
@@ -149,6 +155,7 @@ export function writeWebChatReadMarkEdits(
     )
     if (changed || options?.mergeUI) {
       // Keep this tab's cutoffs available for Undo until the next hydration cap.
+      const writtenMarks: Partial<WebChatReadMarks> = {}
       for (const field of WEB_CHAT_READ_MARK_FIELDS) {
         if (marks[field] !== storedMarks[field]) {
           marks[field] = capWebChatReadMarkRecord(
@@ -156,9 +163,12 @@ export function writeWebChatReadMarkEdits(
             marks[field],
             changes[field] ?? options?.retain?.[field]
           )
+          writtenMarks[field] = marks[field]
+        } else if (Object.hasOwn(stored, field)) {
+          writtenMarks[field] = marks[field]
         }
       }
-      writeJson(UI_STORAGE_KEY, { ...(options?.mergeUI?.(stored) ?? stored), ...marks })
+      writeJson(UI_STORAGE_KEY, { ...(options?.mergeUI?.(stored) ?? stored), ...writtenMarks })
     }
     adoptChatReadMarkAliases(marks)
     return marks

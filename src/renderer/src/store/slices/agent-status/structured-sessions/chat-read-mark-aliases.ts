@@ -28,7 +28,11 @@ let matches: ChatReadMarkMatches = new Map()
 let receiptWritesFailed = false
 
 function hasBrowserAliases(aliases: ChatReadMarkAliases): boolean {
-  return Boolean(aliases.activityClearedAtByPaneKey || aliases.manuallyUnreadTurnsByPaneKey)
+  return Boolean(
+    aliases.activityClearedAtByPaneKey ||
+    aliases.manuallyUnreadTurnsByPaneKey ||
+    aliases.sessionCompletedAtByPaneKey
+  )
 }
 
 export function indexLoadedChatReadMarks(marks: ChatReadMarks, web: boolean): void {
@@ -41,7 +45,8 @@ export function indexLoadedChatReadMarks(marks: ChatReadMarks, web: boolean): vo
   if (web) {
     confirmChatReadMarkMatches({
       activityClearedAtByPaneKey: marks.activityClearedAtByPaneKey,
-      manuallyUnreadTurnsByPaneKey: marks.manuallyUnreadTurnsByPaneKey
+      manuallyUnreadTurnsByPaneKey: marks.manuallyUnreadTurnsByPaneKey,
+      sessionCompletedAtByPaneKey: marks.sessionCompletedAtByPaneKey
     })
   } else if (legacyIndex.size > 0) {
     recordCanonicalChatReadMarkMatches(legacyIndex, matches, marks)

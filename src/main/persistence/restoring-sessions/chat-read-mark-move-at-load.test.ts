@@ -77,6 +77,7 @@ it('moves a saved tab’s marks and schedules only a UI save', async () => {
   normalized.ui.acknowledgedAgentsByPaneKey = { [TAB_KEY]: 200 }
   normalized.ui.activityClearedAtByPaneKey = { [TAB_KEY]: 400 }
   normalized.ui.manuallyUnreadTurnsByPaneKey = { [TAB_KEY]: 600 }
+  normalized.ui.sessionCompletedAtByPaneKey = { [TAB_KEY]: 800 }
   writePersistedStateJson(dataFile, JSON.stringify(normalized))
 
   const selectiveSave = vi.spyOn(writeScheduling, 'scheduleSave')
@@ -90,6 +91,7 @@ it('moves a saved tab’s marks and schedules only a UI save', async () => {
   expect(saved.acknowledgedAgentsByPaneKey).toEqual({ [CONVERSATION_KEY]: 200 })
   expect(saved.activityClearedAtByPaneKey).toEqual({ [CONVERSATION_KEY]: 400 })
   expect(saved.manuallyUnreadTurnsByPaneKey).toEqual({ [CONVERSATION_KEY]: 600 })
+  expect(saved.sessionCompletedAtByPaneKey).toEqual({ [CONVERSATION_KEY]: 800 })
 })
 
 it.each([
@@ -102,11 +104,13 @@ it.each([
     state.ui.acknowledgedAgentsByPaneKey = { [TAB_KEY]: old, [CONVERSATION_KEY]: chat }
     state.ui.activityClearedAtByPaneKey = { [TAB_KEY]: old + 200, [CONVERSATION_KEY]: chat + 200 }
     state.ui.manuallyUnreadTurnsByPaneKey = { [TAB_KEY]: old + 400, [CONVERSATION_KEY]: chat + 400 }
+    state.ui.sessionCompletedAtByPaneKey = { [TAB_KEY]: old + 600, [CONVERSATION_KEY]: chat + 600 }
 
     const moved = moveChatReadMarksAtLoad(state)
     expect(moved.ui.acknowledgedAgentsByPaneKey).toEqual({ [CONVERSATION_KEY]: 200 })
     expect(moved.ui.activityClearedAtByPaneKey).toEqual({ [CONVERSATION_KEY]: 400 })
     expect(moved.ui.manuallyUnreadTurnsByPaneKey).toEqual({ [CONVERSATION_KEY]: 600 })
+    expect(moved.ui.sessionCompletedAtByPaneKey).toEqual({ [CONVERSATION_KEY]: 800 })
   }
 )
 

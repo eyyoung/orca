@@ -101,6 +101,14 @@ export function createAgentStatusAuthorityActions(
               s.manuallyUnreadTurnsByPaneKey,
               retiredPaneKeySet
             ),
+            sessionCompletedAtByPaneKey: removePaneKeys(
+              s.sessionCompletedAtByPaneKey,
+              retiredPaneKeySet
+            ),
+            lastSessionUserActivityAtByPaneKey: removePaneKeys(
+              s.lastSessionUserActivityAtByPaneKey,
+              retiredPaneKeySet
+            ),
             paneForegroundAgentByPaneKey: removePaneKeys(
               s.paneForegroundAgentByPaneKey,
               retiredPaneKeySet
@@ -235,6 +243,12 @@ export function createAgentStatusAuthorityActions(
           activityClearedAtByPaneKey: movePaneKeyedRecord(s.activityClearedAtByPaneKey, from, to),
           manuallyUnreadTurnsByPaneKey: movePaneKeyedRecord(
             s.manuallyUnreadTurnsByPaneKey,
+            from,
+            to
+          ),
+          sessionCompletedAtByPaneKey: movePaneKeyedRecord(s.sessionCompletedAtByPaneKey, from, to),
+          lastSessionUserActivityAtByPaneKey: movePaneKeyedRecord(
+            s.lastSessionUserActivityAtByPaneKey,
             from,
             to
           ),

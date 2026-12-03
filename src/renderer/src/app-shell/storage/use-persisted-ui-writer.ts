@@ -71,6 +71,7 @@ function createPersistedUIWriteController(): PersistedUIWriteController {
       const {
         activityClearedAtByPaneKey,
         manuallyUnreadTurnsByPaneKey,
+        sessionCompletedAtByPaneKey,
         ...hostAndOtherLocalChanges
       } = changed
       // A host with its own mark store hears read marks from activity-mark-host-sync, per key and in its keys;
@@ -89,10 +90,15 @@ function createPersistedUIWriteController(): PersistedUIWriteController {
           })
         }
       }
-      if (activityClearedAtByPaneKey || manuallyUnreadTurnsByPaneKey) {
+      if (
+        activityClearedAtByPaneKey ||
+        manuallyUnreadTurnsByPaneKey ||
+        sessionCompletedAtByPaneKey
+      ) {
         marks = {
           ...(activityClearedAtByPaneKey && { activityClearedAtByPaneKey }),
-          ...(manuallyUnreadTurnsByPaneKey && { manuallyUnreadTurnsByPaneKey })
+          ...(manuallyUnreadTurnsByPaneKey && { manuallyUnreadTurnsByPaneKey }),
+          ...(sessionCompletedAtByPaneKey && { sessionCompletedAtByPaneKey })
         }
       }
       changed = hostAndOtherLocalChanges
@@ -203,6 +209,8 @@ export function usePersistedUIWriter(): void {
       gitGraphFiltersByWorktree: s.gitGraphFiltersByWorktree,
       sidebarWidth: s.sidebarWidth,
       sidebarOpen: s.sidebarOpen,
+      sidebarBody: s.sidebarBody,
+      preferredSidebarBody: s.preferredSidebarBody,
       rightSidebarOpen: s.rightSidebarOpen,
       rightSidebarTab: s.rightSidebarTab,
       rightSidebarExplorerView: s.rightSidebarExplorerView,
@@ -234,7 +242,13 @@ export function usePersistedUIWriter(): void {
       // Retain Clear completed across restart.
       activityClearedAtByPaneKey: s.activityClearedAtByPaneKey,
       // Retain explicit mark-unread across restart.
-      manuallyUnreadTurnsByPaneKey: s.manuallyUnreadTurnsByPaneKey
+      manuallyUnreadTurnsByPaneKey: s.manuallyUnreadTurnsByPaneKey,
+      // Retain Global Sessions completion marks and view preferences across restart.
+      sessionCompletedAtByPaneKey: s.sessionCompletedAtByPaneKey,
+      sessionsShowChildAgents: s.sessionsShowChildAgents,
+      sessionsShowBotSessions: s.sessionsShowBotSessions,
+      sessionsCompactMode: s.sessionsCompactMode,
+      lastQuickSessionProjectId: s.lastQuickSessionProjectId
     }))
   )
   useEffect(() => {

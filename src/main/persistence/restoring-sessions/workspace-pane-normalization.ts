@@ -24,16 +24,13 @@ import {
   migrationUnsupportedEntriesEqual,
   normalizeLegacyPaneKeyAliasEntries
 } from './pane-alias-normalization'
-import {
-  remapAcknowledgedAgentPaneKeys,
-  remapActivityClearedAtPaneKeys,
-  remapManuallyUnreadTurnPaneKeys
-} from './pane-key-remapping'
+import { remapUiPaneKeyMarks } from './pane-key-remapping'
 
 export {
   remapAcknowledgedAgentPaneKeys,
   remapActivityClearedAtPaneKeys,
-  remapManuallyUnreadTurnPaneKeys
+  remapManuallyUnreadTurnPaneKeys,
+  remapSessionCompletedAtPaneKeys
 } from './pane-key-remapping'
 
 export function normalizeWorkspaceSessionPaneIdentities(
@@ -242,16 +239,8 @@ export function normalizePersistedPaneIdentityState(
     ...hostSessionLegacyPaneKeyAliasEntries
     // Filter old aliases too so preexisting cross-host tab collisions cannot preserve ambiguous routes.
   ]).filter((entry) => !crossHostTabIds.has(parsePaneKey(entry.stablePaneKey)?.tabId ?? ''))
-  const remappedAcknowledgements = remapAcknowledgedAgentPaneKeys(
-    state.ui?.acknowledgedAgentsByPaneKey,
-    withoutPaneTabIds(acknowledgementLeafIdByInputLeafIdByTabId, crossHostTabIds)
-  )
-  const remappedActivityCutoffs = remapActivityClearedAtPaneKeys(
-    state.ui?.activityClearedAtByPaneKey,
-    withoutPaneTabIds(acknowledgementLeafIdByInputLeafIdByTabId, crossHostTabIds)
-  )
-  const remappedManualUnread = remapManuallyUnreadTurnPaneKeys(
-    state.ui?.manuallyUnreadTurnsByPaneKey,
+  const remappedUiMarks = remapUiPaneKeyMarks(
+    state.ui,
     withoutPaneTabIds(acknowledgementLeafIdByInputLeafIdByTabId, crossHostTabIds)
   )
   const migrationUnsupportedChanged = !migrationUnsupportedEntriesEqual(
@@ -268,9 +257,7 @@ export function normalizePersistedPaneIdentityState(
     !remappedLeases.changed &&
     !migrationUnsupportedChanged &&
     !legacyAliasesChanged &&
-    !remappedAcknowledgements.changed &&
-    !remappedActivityCutoffs.changed &&
-    !remappedManualUnread.changed
+    !remappedUiMarks.changed
   ) {
     return {
       state,
@@ -287,24 +274,7 @@ export function normalizePersistedPaneIdentityState(
       sshRemotePtyLeases: remappedLeases.leases,
       migrationUnsupportedPtyEntries: mergedMigrationUnsupportedEntries,
       legacyPaneKeyAliasEntries: mergedLegacyPaneKeyAliasEntries,
-      ...(remappedAcknowledgements.changed ||
-      remappedActivityCutoffs.changed ||
-      remappedManualUnread.changed
-        ? {
-            ui: {
-              ...state.ui,
-              ...(remappedAcknowledgements.changed
-                ? { acknowledgedAgentsByPaneKey: remappedAcknowledgements.acknowledgements }
-                : {}),
-              ...(remappedActivityCutoffs.changed
-                ? { activityClearedAtByPaneKey: remappedActivityCutoffs.cutoffs }
-                : {}),
-              ...(remappedManualUnread.changed
-                ? { manuallyUnreadTurnsByPaneKey: remappedManualUnread.turns }
-                : {})
-            }
-          }
-        : {})
+      ...(remappedUiMarks.changed ? { ui: { ...state.ui, ...remappedUiMarks.patch } } : {})
     },
     changed: true,
     migrationUnsupportedEntries: mergedMigrationUnsupportedEntries,

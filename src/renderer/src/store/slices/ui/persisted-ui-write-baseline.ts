@@ -1,5 +1,9 @@
 import type { PersistedUIState } from '../../../../../shared/orca-profiles/persisted-ui-state-types'
-import type { ActivityBarPosition } from '../../../../../shared/ui-chrome/ui-chrome-types'
+import type {
+  ActivityBarPosition,
+  PreferredSidebarBody,
+  SidebarBody
+} from '../../../../../shared/ui-chrome/ui-chrome-types'
 import { persistedUIValuesEqual } from '../../../../../shared/collections/persisted-ui-equality'
 
 /** Capture hydrated baseline and persist only locally changed fields: shared desktop/web/mobile UI snapshots otherwise overwrite peers’ disjoint updates (STA-5781). */
@@ -7,6 +11,8 @@ export type PersistedUIWriteBaseline = {
   gitGraphFiltersByWorktree?: PersistedUIState['gitGraphFiltersByWorktree']
   sidebarWidth: number
   sidebarOpen: boolean
+  sidebarBody: SidebarBody
+  preferredSidebarBody: PreferredSidebarBody
   rightSidebarOpen: boolean
   rightSidebarTab: PersistedUIState['rightSidebarTab']
   rightSidebarExplorerView: PersistedUIState['rightSidebarExplorerView']
@@ -36,6 +42,11 @@ export type PersistedUIWriteBaseline = {
   acknowledgedAgentsByPaneKey: Record<string, number>
   activityClearedAtByPaneKey: Record<string, number>
   manuallyUnreadTurnsByPaneKey: Record<string, number>
+  sessionCompletedAtByPaneKey: Record<string, number>
+  sessionsShowChildAgents: boolean
+  sessionsShowBotSessions: boolean
+  sessionsCompactMode: boolean
+  lastQuickSessionProjectId: string | null
 }
 
 // Require exhaustive Record coverage; keyof arrays validate members but silently omit new fields, losing persistence (ui-state-schema-parity.ts).
@@ -43,6 +54,8 @@ const PERSISTED_UI_WRITE_BASELINE_FIELD_SET = {
   gitGraphFiltersByWorktree: true,
   sidebarWidth: true,
   sidebarOpen: true,
+  sidebarBody: true,
+  preferredSidebarBody: true,
   rightSidebarOpen: true,
   rightSidebarTab: true,
   rightSidebarExplorerView: true,
@@ -71,7 +84,12 @@ const PERSISTED_UI_WRITE_BASELINE_FIELD_SET = {
   filterRepoIds: true,
   acknowledgedAgentsByPaneKey: true,
   activityClearedAtByPaneKey: true,
-  manuallyUnreadTurnsByPaneKey: true
+  manuallyUnreadTurnsByPaneKey: true,
+  sessionCompletedAtByPaneKey: true,
+  sessionsShowChildAgents: true,
+  sessionsShowBotSessions: true,
+  sessionsCompactMode: true,
+  lastQuickSessionProjectId: true
 } satisfies Record<keyof PersistedUIWriteBaseline, true>
 
 export const PERSISTED_UI_WRITE_BASELINE_FIELDS = Object.keys(
@@ -130,7 +148,8 @@ function writeFieldEqual(field: keyof PersistedUIWriteBaseline, a: unknown, b: u
     field === 'notificationsMutedByWorktree' ||
     field === 'acknowledgedAgentsByPaneKey' ||
     field === 'activityClearedAtByPaneKey' ||
-    field === 'manuallyUnreadTurnsByPaneKey'
+    field === 'manuallyUnreadTurnsByPaneKey' ||
+    field === 'sessionCompletedAtByPaneKey'
   ) {
     return shallowRecordEqual(
       a as Record<string, unknown> | undefined,

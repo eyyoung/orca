@@ -17,10 +17,12 @@ import type { CustomPet } from '../pets/pet-types'
 import type {
   AgentActivityDisplayMode,
   ManualRepoOrderEntry,
+  PreferredSidebarBody,
   ProjectOrderBy,
   ActivityBarPosition,
   RightSidebarExplorerView,
   RightSidebarTab,
+  SidebarBody,
   StatusBarItem,
   TaskResumeState,
   TopLevelView,
@@ -50,6 +52,9 @@ export type PersistedUIState = {
   activeView: TopLevelView
   sidebarWidth: number
   sidebarOpen?: boolean
+  sidebarBody?: SidebarBody
+  /** Non-notification sidebar body restored on relaunch when sidebarBody is transient ('agents'). */
+  preferredSidebarBody?: PreferredSidebarBody
   rightSidebarOpen: boolean
   rightSidebarTab: RightSidebarTab
   rightSidebarExplorerView: RightSidebarExplorerView
@@ -135,6 +140,14 @@ export type PersistedUIState = {
   agentsReadFilter?: ThreadReadFilter
   /** Agents-view thread grouping. Absent means 'status'. */
   agentsGroupBy?: ActivityGroupBy
+  /** Global Sessions view: include child (orchestration-dispatched) worker sessions. Absent means off. */
+  sessionsShowChildAgents?: boolean
+  /** Global Sessions view: include bot-owned workspace sessions. Absent means off. */
+  sessionsShowBotSessions?: boolean
+  /** Global Sessions view compact rows. Absent means off. */
+  sessionsCompactMode?: boolean
+  /** Remembered project selection for the Global Sessions quick-create modal. */
+  lastQuickSessionProjectId?: string | null
   collapsedGroups: string[]
   uiZoomLevel: number
   editorFontZoomLevel: number
@@ -209,6 +222,8 @@ export type PersistedUIState = {
   activityClearedAtByPaneKey?: Record<string, number>
   /** Renderer ui:set explicit unread turn stamps survive restart alongside acknowledgments and cutoffs. */
   manuallyUnreadTurnsByPaneKey?: Record<string, number>
+  /** Global Sessions view completion watermarks by pane key; independent of activityClearedAtByPaneKey. */
+  sessionCompletedAtByPaneKey?: Record<string, number>
   /** User-hidden setup-guide sidebar entry; a reversible declutter pref (Help menu stays available), not completion. */
   setupGuideSidebarDismissed?: boolean
   /** One-shot marker for the browser setup-guide milestone; profiles missing it are evaluated once in the renderer (completion needs runtime probes). */

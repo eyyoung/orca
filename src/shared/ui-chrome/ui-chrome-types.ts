@@ -125,6 +125,9 @@ export type ManualRepoOrderEntry = {
   repoId: string
 }
 
+export type SidebarBody = 'workspaces' | 'sessions' | 'agents'
+export type PreferredSidebarBody = 'workspaces' | 'sessions'
+
 /** The active top-level section shown in the main content area. */
 export type TopLevelView =
   | 'terminal'

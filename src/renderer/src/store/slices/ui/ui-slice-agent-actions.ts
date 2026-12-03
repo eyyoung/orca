@@ -59,6 +59,10 @@ export function createUiAgentActions(
   | 'applyActivityClearedAt'
   | 'manuallyUnreadTurnsByPaneKey'
   | 'clearManuallyUnreadTurns'
+  | 'sessionCompletedAtByPaneKey'
+  | 'applySessionCompletedAt'
+  | 'lastSessionUserActivityAtByPaneKey'
+  | 'noteSessionUserActivity'
 > {
   return {
     ...createUiActivityActions(set, get),

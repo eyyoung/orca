@@ -1,6 +1,8 @@
 import { readPaneKeyTimestampRecord } from '../../../../../shared/agent-session/view/pane-key-timestamp-record'
 import type { PersistedUIState } from '../../../../../shared/orca-profiles/persisted-ui-state-types'
 import type {
+  PreferredSidebarBody,
+  SidebarBody,
   TaskResumeState,
   TaskViewPresetId
 } from '../../../../../shared/ui-chrome/ui-chrome-types'
@@ -166,11 +168,55 @@ export function hydrateAgentReadState(
   ui: PersistedUIState
 ): Pick<
   UISlice,
-  'acknowledgedAgentsByPaneKey' | 'activityClearedAtByPaneKey' | 'manuallyUnreadTurnsByPaneKey'
+  | 'acknowledgedAgentsByPaneKey'
+  | 'activityClearedAtByPaneKey'
+  | 'manuallyUnreadTurnsByPaneKey'
+  | 'sessionCompletedAtByPaneKey'
 > {
   return {
     acknowledgedAgentsByPaneKey: readPaneKeyTimestampRecord(ui.acknowledgedAgentsByPaneKey),
     activityClearedAtByPaneKey: readPaneKeyTimestampRecord(ui.activityClearedAtByPaneKey),
-    manuallyUnreadTurnsByPaneKey: readPaneKeyTimestampRecord(ui.manuallyUnreadTurnsByPaneKey)
+    manuallyUnreadTurnsByPaneKey: readPaneKeyTimestampRecord(ui.manuallyUnreadTurnsByPaneKey),
+    sessionCompletedAtByPaneKey: readPaneKeyTimestampRecord(ui.sessionCompletedAtByPaneKey)
+  }
+}
+
+export function hydrateGlobalSessionsState(
+  ui: PersistedUIState,
+  currentSidebarBody: SidebarBody,
+  source: 'startup' | 'startup-fallback' | 'sync'
+): Pick<
+  UISlice,
+  | 'sidebarBody'
+  | 'preferredSidebarBody'
+  | 'sessionsShowChildAgents'
+  | 'sessionsShowBotSessions'
+  | 'sessionsCompactMode'
+  | 'lastQuickSessionProjectId'
+> {
+  const preferredSidebarBody: PreferredSidebarBody =
+    ui.preferredSidebarBody === 'sessions'
+      ? 'sessions'
+      : ui.preferredSidebarBody === 'workspaces'
+        ? 'workspaces'
+        : ui.sidebarBody === 'sessions'
+          ? 'sessions'
+          : 'workspaces'
+  const restoredSidebarBody: SidebarBody =
+    ui.sidebarBody === 'sessions' || ui.sidebarBody === 'workspaces'
+      ? ui.sidebarBody
+      : preferredSidebarBody
+  return {
+    // Restore preferred non-notification sidebar body on launch; keep each window's current body across sync broadcasts.
+    sidebarBody: source === 'sync' ? currentSidebarBody : restoredSidebarBody,
+    preferredSidebarBody,
+    sessionsShowChildAgents: ui.sessionsShowChildAgents === true,
+    sessionsShowBotSessions: ui.sessionsShowBotSessions === true,
+    sessionsCompactMode: ui.sessionsCompactMode === true,
+    lastQuickSessionProjectId:
+      typeof ui.lastQuickSessionProjectId === 'string' &&
+      ui.lastQuickSessionProjectId.trim().length > 0
+        ? ui.lastQuickSessionProjectId
+        : null
   }
 }

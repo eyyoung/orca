@@ -73,3 +73,46 @@ export function remapActivityClearedAtPaneKeys(
   const result = remapPaneKeys(cutoffs, leafIdByInputLeafIdByTabId)
   return { cutoffs: result.values, changed: result.changed }
 }
+
+export function remapSessionCompletedAtPaneKeys(
+  completedAt: PersistedState['ui']['sessionCompletedAtByPaneKey'],
+  leafIdByInputLeafIdByTabId: PaneLeafRemap
+): { completedAt: PersistedState['ui']['sessionCompletedAtByPaneKey']; changed: boolean } {
+  const result = remapPaneKeys(completedAt, leafIdByInputLeafIdByTabId)
+  return { completedAt: result.values, changed: result.changed }
+}
+
+export function remapUiPaneKeyMarks(
+  ui: PersistedState['ui'] | undefined,
+  leafIdByInputLeafIdByTabId: PaneLeafRemap
+): { patch: Partial<PersistedState['ui']>; changed: boolean } {
+  const ack = remapAcknowledgedAgentPaneKeys(
+    ui?.acknowledgedAgentsByPaneKey,
+    leafIdByInputLeafIdByTabId
+  )
+  const cleared = remapActivityClearedAtPaneKeys(
+    ui?.activityClearedAtByPaneKey,
+    leafIdByInputLeafIdByTabId
+  )
+  const unread = remapManuallyUnreadTurnPaneKeys(
+    ui?.manuallyUnreadTurnsByPaneKey,
+    leafIdByInputLeafIdByTabId
+  )
+  const completed = remapSessionCompletedAtPaneKeys(
+    ui?.sessionCompletedAtByPaneKey,
+    leafIdByInputLeafIdByTabId
+  )
+  const changed = ack.changed || cleared.changed || unread.changed || completed.changed
+  if (!changed) {
+    return { patch: {}, changed: false }
+  }
+  return {
+    changed: true,
+    patch: {
+      ...(ack.changed ? { acknowledgedAgentsByPaneKey: ack.acknowledgements } : {}),
+      ...(cleared.changed ? { activityClearedAtByPaneKey: cleared.cutoffs } : {}),
+      ...(unread.changed ? { manuallyUnreadTurnsByPaneKey: unread.turns } : {}),
+      ...(completed.changed ? { sessionCompletedAtByPaneKey: completed.completedAt } : {})
+    }
+  }
+}

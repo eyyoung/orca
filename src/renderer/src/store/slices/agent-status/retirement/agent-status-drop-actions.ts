@@ -84,6 +84,16 @@ export function createAgentStatusDropActions(
               paneKey
             )
           : s.manuallyUnreadTurnsByPaneKey
+        const nextCompletedAt = opts?.paneRemoved
+          ? removeChatReadMark(
+              s.sessionCompletedAtByPaneKey,
+              'sessionCompletedAtByPaneKey',
+              paneKey
+            )
+          : s.sessionCompletedAtByPaneKey
+        const nextUserActivity = opts?.paneRemoved
+          ? removePaneKeys(s.lastSessionUserActivityAtByPaneKey, new Set([paneKey]))
+          : s.lastSessionUserActivityAtByPaneKey
         const nextConversations = opts?.paneRemoved
           ? removePaneKeys(s.agentConversationsByPaneKey, new Set([paneKey]))
           : s.agentConversationsByPaneKey
@@ -108,6 +118,12 @@ export function createAgentStatusDropActions(
               : {}),
             ...(nextManualUnread !== s.manuallyUnreadTurnsByPaneKey
               ? { manuallyUnreadTurnsByPaneKey: nextManualUnread }
+              : {}),
+            ...(nextCompletedAt !== s.sessionCompletedAtByPaneKey
+              ? { sessionCompletedAtByPaneKey: nextCompletedAt }
+              : {}),
+            ...(nextUserActivity !== s.lastSessionUserActivityAtByPaneKey
+              ? { lastSessionUserActivityAtByPaneKey: nextUserActivity }
               : {})
           }
           return Object.keys(cleanupPatch).length > 0 ? cleanupPatch : s
@@ -128,6 +144,8 @@ export function createAgentStatusDropActions(
             : {}),
           activityClearedAtByPaneKey: nextClearedAt,
           manuallyUnreadTurnsByPaneKey: nextManualUnread,
+          sessionCompletedAtByPaneKey: nextCompletedAt,
+          lastSessionUserActivityAtByPaneKey: nextUserActivity,
           agentStatusEpoch:
             hasLive || migrationUnsupported.changed ? s.agentStatusEpoch + 1 : s.agentStatusEpoch,
           sortEpoch: hasLive || migrationUnsupported.changed ? s.sortEpoch + 1 : s.sortEpoch

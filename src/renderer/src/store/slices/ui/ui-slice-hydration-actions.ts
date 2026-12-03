@@ -53,6 +53,7 @@ import {
   clampPetSize
 } from './ui-slice-hydration-sanitizers'
 import {
+  hydrateGlobalSessionsState,
   hydrateOneShotNoticesSeen,
   hydrateReadAndBotState,
   sanitizeTaskResumeState
@@ -224,6 +225,7 @@ export function createUiHydrationActions(set: UISliceSet, _get: UISliceGet): Par
           ...hydrateOneShotNoticesSeen(ui),
           ...hydrateWslMovedSection(ui),
           ...hydrateReadAndBotState(ui, s.botItemActivityMarks, s.activityMarkSeeds),
+          ...hydrateGlobalSessionsState(ui, s.sidebarBody, source),
           workspaceCleanupDismissals: sanitizeWorkspaceCleanupDismissals(
             ui.workspaceCleanup?.dismissals
           ),
@@ -252,6 +254,7 @@ export function createUiHydrationActions(set: UISliceSet, _get: UISliceGet): Par
         hydrated.acknowledgedAgentsByPaneKey = nextWriteBaseline.acknowledgedAgentsByPaneKey
         hydrated.activityClearedAtByPaneKey = nextWriteBaseline.activityClearedAtByPaneKey
         hydrated.manuallyUnreadTurnsByPaneKey = nextWriteBaseline.manuallyUnreadTurnsByPaneKey
+        hydrated.sessionCompletedAtByPaneKey = nextWriteBaseline.sessionCompletedAtByPaneKey
         Object.assign(hydrated, pending, localMarks)
         // In-flight fields too: a flip-back to the baseline value diffs empty.
         for (const field of PERSISTED_UI_WRITE_BASELINE_FIELDS) {

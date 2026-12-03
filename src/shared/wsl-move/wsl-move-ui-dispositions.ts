@@ -31,6 +31,8 @@ export const UI_STATE_DISPOSITIONS = {
   acknowledgedAgentsByPaneKey: moveDisposition(38, { note: 'Pane keys are kept.' }),
   activityClearedAtByPaneKey: moveDisposition(38, { note: 'Pane keys are kept.' }),
   manuallyUnreadTurnsByPaneKey: moveDisposition(38, { note: 'Pane keys are kept.' }),
+  sessionCompletedAtByPaneKey: moveDisposition(38, { note: 'Pane keys are kept.' }),
+  lastQuickSessionProjectId: notApplicableDisposition(38, 'repoId is kept.'),
   trustedOrcaHooks: notApplicableDisposition(
     40,
     'Kept by repoId, which the move keeps; wsl-moved-repo-ui-retention.ts stops the trust prune dropping it.'
@@ -85,6 +87,8 @@ export const UI_STATE_GLOBAL_FIELDS = [
   'activeView',
   'sidebarWidth',
   'sidebarOpen',
+  'sidebarBody',
+  'preferredSidebarBody',
   'rightSidebarOpen',
   'rightSidebarTab',
   'rightSidebarExplorerView',
@@ -122,6 +126,9 @@ export const UI_STATE_GLOBAL_FIELDS = [
   'agentsShowSearch',
   'agentsReadFilter',
   'agentsGroupBy',
+  'sessionsShowChildAgents',
+  'sessionsShowBotSessions',
+  'sessionsCompactMode',
   'uiZoomLevel',
   'editorFontZoomLevel',
   'worktreeCardProperties',

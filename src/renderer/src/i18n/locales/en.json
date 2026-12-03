@@ -25214,6 +25214,14 @@
         "sentNotesStillListed": "Notes sent, but they're still in the list.",
         "removeSentNotes": "Remove"
       }
+    },
+    "sessions": {
+      "completion": {
+        "markedSingleWithTitle": "Marked \"{{title}}\" as done",
+        "markedCount_one": "Marked {{count}} session as done",
+        "markedCount_other": "Marked {{count}} sessions as done",
+        "undo": "Undo"
+      }
     }
   },
   "dashboardPopout": {

@@ -1,6 +1,27 @@
 import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
 import { getDefaultUIState } from '../../../shared/orca-profiles/constants'
 import { isPluginPanelTabKey } from '../../../shared/plugins/manifest/plugin-manifest'
+import type { PreferredSidebarBody, SidebarBody } from '../../../shared/ui-chrome/ui-chrome-types'
+
+export function normalizeSidebarBody(sidebarBody: unknown): SidebarBody {
+  if (sidebarBody === 'workspaces' || sidebarBody === 'sessions' || sidebarBody === 'agents') {
+    return sidebarBody
+  }
+  return getDefaultUIState().sidebarBody ?? 'workspaces'
+}
+
+export function normalizePreferredSidebarBody(
+  preferredSidebarBody: unknown,
+  fallbackSidebarBody?: unknown
+): PreferredSidebarBody {
+  if (preferredSidebarBody === 'workspaces' || preferredSidebarBody === 'sessions') {
+    return preferredSidebarBody
+  }
+  if (fallbackSidebarBody === 'sessions') {
+    return 'sessions'
+  }
+  return getDefaultUIState().preferredSidebarBody ?? 'workspaces'
+}
 
 export function normalizeGroupBy(groupBy: unknown): PersistedState['ui']['groupBy'] {
   if (

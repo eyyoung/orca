@@ -23,6 +23,8 @@ export type AgentStatusTabPrefixDropState = Pick<
   | 'agentStatusEpoch'
   | 'migrationUnsupportedByPtyId'
   | 'manuallyUnreadTurnsByPaneKey'
+  | 'sessionCompletedAtByPaneKey'
+  | 'lastSessionUserActivityAtByPaneKey'
   | 'recentlyClosedAgentStatusTabIds'
   | 'recentlyRetiredAgentStatusPaneKeys'
   | 'sortEpoch'
@@ -108,32 +110,48 @@ export function buildAgentStatusTabPrefixDropPatch(
             tabIdPrefix,
             completedOrphanKeySet
           )
+    const nextCompletedAt = opts?.preserveActivityClearedState
+      ? s.sessionCompletedAtByPaneKey
+      : opts?.paneKeys
+        ? removePaneKeys(s.sessionCompletedAtByPaneKey, opts.paneKeys)
+        : removePaneKeysByTabPrefix(
+            s.sessionCompletedAtByPaneKey,
+            tabIdPrefix,
+            completedOrphanKeySet
+          )
+    const nextUserActivity = opts?.preserveActivityClearedState
+      ? s.lastSessionUserActivityAtByPaneKey
+      : opts?.paneKeys
+        ? removePaneKeys(s.lastSessionUserActivityAtByPaneKey, opts.paneKeys)
+        : removePaneKeysByTabPrefix(
+            s.lastSessionUserActivityAtByPaneKey,
+            tabIdPrefix,
+            completedOrphanKeySet
+          )
+    const markPatch: Partial<AgentStatusTabPrefixDropState> = {
+      ...(nextClearedAt !== s.activityClearedAtByPaneKey
+        ? { activityClearedAtByPaneKey: nextClearedAt }
+        : {}),
+      ...(nextManualUnread !== s.manuallyUnreadTurnsByPaneKey
+        ? { manuallyUnreadTurnsByPaneKey: nextManualUnread }
+        : {}),
+      ...(nextCompletedAt !== s.sessionCompletedAtByPaneKey
+        ? { sessionCompletedAtByPaneKey: nextCompletedAt }
+        : {}),
+      ...(nextUserActivity !== s.lastSessionUserActivityAtByPaneKey
+        ? { lastSessionUserActivityAtByPaneKey: nextUserActivity }
+        : {})
+    }
 
     if (liveKeys.length === 0 && launchConfigKeys.length === 0 && !migrationUnsupported.changed) {
-      if (nextAck !== s.acknowledgedAgentsByPaneKey) {
-        return {
-          acknowledgedAgentsByPaneKey: nextAck,
-          ...(nextClearedAt !== s.activityClearedAtByPaneKey
-            ? { activityClearedAtByPaneKey: nextClearedAt }
-            : {}),
-          ...(nextManualUnread !== s.manuallyUnreadTurnsByPaneKey
-            ? { manuallyUnreadTurnsByPaneKey: nextManualUnread }
-            : {}),
-          agentConversationsByPaneKey: nextConversations,
-          recentlyClosedAgentStatusTabIds: nextClosedTabs,
-          recentlyRetiredAgentStatusPaneKeys: nextRetiredPaneKeys
-        }
-      }
       return {
+        ...(nextAck !== s.acknowledgedAgentsByPaneKey
+          ? { acknowledgedAgentsByPaneKey: nextAck }
+          : {}),
+        ...markPatch,
         agentConversationsByPaneKey: nextConversations,
         recentlyClosedAgentStatusTabIds: nextClosedTabs,
-        recentlyRetiredAgentStatusPaneKeys: nextRetiredPaneKeys,
-        ...(nextClearedAt !== s.activityClearedAtByPaneKey
-          ? { activityClearedAtByPaneKey: nextClearedAt }
-          : {}),
-        ...(nextManualUnread !== s.manuallyUnreadTurnsByPaneKey
-          ? { manuallyUnreadTurnsByPaneKey: nextManualUnread }
-          : {})
+        recentlyRetiredAgentStatusPaneKeys: nextRetiredPaneKeys
       }
     }
     hadLive = liveKeys.length > 0
@@ -160,12 +178,7 @@ export function buildAgentStatusTabPrefixDropPatch(
       ...(nextAck !== s.acknowledgedAgentsByPaneKey
         ? { acknowledgedAgentsByPaneKey: nextAck }
         : {}),
-      ...(nextClearedAt !== s.activityClearedAtByPaneKey
-        ? { activityClearedAtByPaneKey: nextClearedAt }
-        : {}),
-      ...(nextManualUnread !== s.manuallyUnreadTurnsByPaneKey
-        ? { manuallyUnreadTurnsByPaneKey: nextManualUnread }
-        : {}),
+      ...markPatch,
       // Bump epochs only for live-map changes; metadata-only sweeps do not affect sort/freshness.
       agentStatusEpoch:
         hadLive || migrationUnsupported.changed ? s.agentStatusEpoch + 1 : s.agentStatusEpoch,
