@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PersistedUIState } from '../../../../shared/orca-profiles/persisted-ui-state-types'
 import { ActivityMarkRegistry } from './activity-mark-registry'
 
@@ -24,6 +24,9 @@ function fakeStore() {
 }
 
 describe('ActivityMarkRegistry', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
   it('lets a device catch up with exactly what changed since its revision, deletions included', () => {
     const store = fakeStore()
     const registry = new ActivityMarkRegistry(store)
@@ -80,6 +83,51 @@ describe('ActivityMarkRegistry', () => {
     const kept = store.getUI().acknowledgedAgentsByPaneKey ?? {}
     expect(Object.keys(kept)).toHaveLength(450)
     expect(kept).toMatchObject({ open: 1, added: 50, 'closed-498': 598 })
+    expect(kept).not.toHaveProperty('closed-0')
+  })
+
+  it('syncs sessionCompletedAtByPaneKey incrementally with host clock cap, Undo rollback, and 500/450 eviction', () => {
+    vi.useFakeTimers()
+    const hostNow = 1_700_000_000_000
+    vi.setSystemTime(hostNow)
+    const store = fakeStore()
+    const farFuture = hostNow + 60_000_000
+    store.writeWithoutNotice({ sessionCompletedAtByPaneKey: { restoredFuture: farFuture } })
+    const registry = new ActivityMarkRegistry(store)
+    const afterBoot = store.getUI().sessionCompletedAtByPaneKey ?? {}
+    expect(afterBoot.restoredFuture).toBe(hostNow)
+
+    const base = registry.readSince(undefined, undefined)
+    expect(base).toMatchObject({
+      reset: true,
+      marks: { sessionCompletedAtByPaneKey: { restoredFuture: hostNow } }
+    })
+
+    // Fast-clock client stamp is capped to host time; Undo lowers or clears incrementally.
+    registry.apply({ sessionCompletedAtByPaneKey: { a: farFuture, b: 200 } })
+    const rev1 = registry.readSince(base.epoch, base.revision)
+    expect(rev1).toMatchObject({ reset: false })
+    if ('marks' in rev1) {
+      expect(rev1.marks.sessionCompletedAtByPaneKey?.a).toBe(hostNow)
+      expect(rev1.marks.sessionCompletedAtByPaneKey?.b).toBe(200)
+    }
+
+    registry.apply({ sessionCompletedAtByPaneKey: { a: 150, b: null } })
+    expect(registry.readSince(base.epoch, rev1.revision)).toMatchObject({
+      reset: false,
+      marks: { sessionCompletedAtByPaneKey: { a: 150, b: null } }
+    })
+
+    // Exceeding 500 entries evicts down to 450, retaining open live panes and the just-written key.
+    const bulk: Record<string, number> = { open: 1 }
+    for (let index = 0; index < 499; index += 1) {
+      bulk[`closed-${index}`] = 1_000 + index
+    }
+    registry.apply({ sessionCompletedAtByPaneKey: bulk })
+    registry.apply({ sessionCompletedAtByPaneKey: { added: 50 } }, ['open'])
+    const kept = store.getUI().sessionCompletedAtByPaneKey ?? {}
+    expect(Object.keys(kept)).toHaveLength(450)
+    expect(kept).toMatchObject({ open: 1, added: 50, 'closed-498': 1_498 })
     expect(kept).not.toHaveProperty('closed-0')
   })
 })

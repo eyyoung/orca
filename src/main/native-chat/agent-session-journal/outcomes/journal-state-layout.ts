@@ -8,6 +8,7 @@ export const journalStateLayout = {
   epoch: 'scalar',
   lastSequence: 'scalar',
   lastActivityAt: 'scalar',
+  lastMessageAt: 'prepared',
   oldestSequence: 'scalar',
   highestFence: 'scalar',
   items: 'items',

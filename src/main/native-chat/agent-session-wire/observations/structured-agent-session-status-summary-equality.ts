@@ -27,6 +27,7 @@ export function structuredStatusSummariesEqual(
     a.rewindBlockedReason === b.rewindBlockedReason &&
     // State clocks affect ranking; undated idle/live-child rows also use publication time as evidence.
     a.statusStartedAt === b.statusStartedAt &&
+    a.lastMessageAt === b.lastMessageAt &&
     (a.status !== 'idle' ||
       a.updatedAt === b.updatedAt ||
       (a.statusStartedAt !== undefined && !isIdleHeldOpenByChildWork(b))) &&

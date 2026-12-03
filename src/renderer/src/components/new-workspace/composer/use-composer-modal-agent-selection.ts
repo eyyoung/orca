@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 import { useAgentMenuObservation } from '@/components/agent/launch-menu/use-new-tab-agent-menu-rows'
 import { agentChoicePending } from '@/lib/agent-session/launch/inventory/host-chat-program'
 import { useAgentsOfferedForLaunch } from '@/lib/agent-session/launch/inventory/host-chat-program-acquisition'
@@ -87,18 +87,16 @@ export function useComposerModalAgentSelection(args: {
   const quickAgentSurface = quickAgentPick.agent === quickAgent ? quickAgentPick.surface : undefined
   const launchSelection = observation.selectionFor(quickAgent, quickAgentSurface)
 
-  const handleQuickAgentChange = useCallback(
-    (
-      agent: TuiAgent | null,
-      surface?: AgentLaunchSurface,
-      draft?: AgentPickerDraft,
-      entry?: AgentPickerEntry
-    ) => {
-      setQuickAgentOverride(agent)
-      setQuickAgentPick({ agent, surface, draft, entry, contextKey: observation.contextKey })
-    },
-    [observation.contextKey]
-  )
+  const contextKey = observation.contextKey
+  const handleQuickAgentChange = (
+    agent: TuiAgent | null,
+    surface?: AgentLaunchSurface,
+    draft?: AgentPickerDraft,
+    entry?: AgentPickerEntry
+  ) => {
+    setQuickAgentOverride(agent)
+    setQuickAgentPick({ agent, surface, draft, entry, contextKey })
+  }
 
   return {
     observation,

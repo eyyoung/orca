@@ -96,7 +96,8 @@ export function rebaseWindowActivityMarks(
   const rebased: ActivityMarks = {
     acknowledgedAgentsByPaneKey: incoming.acknowledgedAgentsByPaneKey,
     activityClearedAtByPaneKey: incoming.activityClearedAtByPaneKey,
-    manuallyUnreadTurnsByPaneKey: incoming.manuallyUnreadTurnsByPaneKey
+    manuallyUnreadTurnsByPaneKey: incoming.manuallyUnreadTurnsByPaneKey,
+    sessionCompletedAtByPaneKey: incoming.sessionCompletedAtByPaneKey
   }
   for (const field of ACTIVITY_MARK_FIELDS) {
     rebased[field] = rebaseActivityMarkRecord(

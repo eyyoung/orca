@@ -175,13 +175,13 @@ export function finishJournalDomainImport(
   }
   const { head } = header
   db.prepare(`INSERT INTO journal_chat_state(workspace_id,session_id,epoch,last_sequence,retained_sequence,
-    highest_fence,context_boundary,last_activity_at,derived_turn_item_id,history_origin_json,queue_latest_stop_json,
+    highest_fence,context_boundary,last_activity_at,last_message_at,derived_turn_item_id,history_origin_json,queue_latest_stop_json,
     queue_manual_stop_json,queue_resumed_sequence,queue_reopened_sequence,queue_clear_sequence,
-    queue_clear_operation_id,queue_clear_lifted,queue_failure_boundary,accepted_handover_sequence) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    queue_clear_operation_id,queue_clear_lifted,queue_failure_boundary,accepted_handover_sequence) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     ON CONFLICT(session_id) DO UPDATE SET
       epoch=excluded.epoch,last_sequence=excluded.last_sequence,retained_sequence=excluded.retained_sequence,
       highest_fence=excluded.highest_fence,context_boundary=excluded.context_boundary,
-      last_activity_at=excluded.last_activity_at,derived_turn_item_id=excluded.derived_turn_item_id,
+      last_activity_at=excluded.last_activity_at,last_message_at=excluded.last_message_at,derived_turn_item_id=excluded.derived_turn_item_id,
       history_origin_json=excluded.history_origin_json,
       queue_latest_stop_json=excluded.queue_latest_stop_json,queue_manual_stop_json=excluded.queue_manual_stop_json,
       queue_resumed_sequence=excluded.queue_resumed_sequence,queue_reopened_sequence=excluded.queue_reopened_sequence,
@@ -197,6 +197,7 @@ export function finishJournalDomainImport(
     head.highestFence,
     head.contextBoundary,
     head.lastActivityAt,
+    head.lastMessageAt ?? 0,
     head.derivedTurnItemId,
     head.historyOrigin === null ? null : JSON.stringify(head.historyOrigin),
     head.queuePauseMarks.latestStop ? JSON.stringify(head.queuePauseMarks.latestStop) : null,

@@ -282,7 +282,7 @@ export function applyJournalDomainSubmission(
       submissions: [input.clientMessageId],
       cards: result.cards.map((card) => card.messageId)
     },
-    { fence: input.fence, observedAt: savedAt }
+    { fence: input.fence, observedAt: savedAt, messageAt: savedAt }
   )
   result.cursor = cursor
   result.value = cursor

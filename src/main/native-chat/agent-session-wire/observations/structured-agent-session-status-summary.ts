@@ -31,6 +31,7 @@ export function structuredAgentSessionStatusSummary({
   sessionId,
   session,
   lastActivityAt,
+  lastMessageAt,
   record,
   state,
   stopping,
@@ -51,6 +52,7 @@ export function structuredAgentSessionStatusSummary({
     restartResume?: AgentSessionStatusSummary['restartResume']
   }
   lastActivityAt: number
+  lastMessageAt?: number
   record: AgentSessionConversationView | null
   state: StructuredAgentSessionStatusState
   starting?: boolean
@@ -77,6 +79,12 @@ export function structuredAgentSessionStatusSummary({
     : undefined
   const launchDirectory = record ? agentSessionPinnedLaunchDirectory(record) : undefined
   const pendingProviderSwitch = pendingProviderSwitchSummary(record?.pendingProviderSwitch)
+  const effectiveLastMessageAt =
+    typeof lastMessageAt === 'number' && Number.isFinite(lastMessageAt) && lastMessageAt > 0
+      ? lastMessageAt
+      : projected.status !== null
+        ? projected.statusStartedAt
+        : undefined
   return {
     sessionId,
     ...(usageLimitContinue ? { usageLimitContinue } : {}),
@@ -120,6 +128,7 @@ export function structuredAgentSessionStatusSummary({
     ...structuredSummaryHostProgram(record),
     ...structuredSummaryConversationNaming(record, namingFailure),
     ...(typeof record?.sleptAt === 'number' ? { sleptAt: record.sleptAt } : {}),
+    ...(effectiveLastMessageAt !== undefined ? { lastMessageAt: effectiveLastMessageAt } : {}),
     updatedAt: lastActivityAt || now()
   }
 }

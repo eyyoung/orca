@@ -20,6 +20,7 @@ export type Stage = JournalForkStageBegin & {
   lastItemId: string | null
   derived: string | null
   lastActivity: number
+  lastMessage: number
   auxiliary?: Auxiliary
 }
 

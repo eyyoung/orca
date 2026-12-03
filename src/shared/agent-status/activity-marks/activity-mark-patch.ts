@@ -1,10 +1,15 @@
 // Activity's read / clear / manual-unread marks, keyed by pane, as one host stores them, and the merge every
 // device's per-key change goes through. Hosts apply changes in arrival order; values live in the host's clock.
 
-export const ACTIVITY_MARK_FIELDS = [
+export const ACTIVITY_MARK_V1_FIELDS = [
   'acknowledgedAgentsByPaneKey',
   'activityClearedAtByPaneKey',
   'manuallyUnreadTurnsByPaneKey'
+] as const
+
+export const ACTIVITY_MARK_FIELDS = [
+  ...ACTIVITY_MARK_V1_FIELDS,
+  'sessionCompletedAtByPaneKey'
 ] as const
 
 /** Past a window's own cap a host evicts the oldest marks (never an open pane's) down to this, not one at a time. */
@@ -17,6 +22,21 @@ export type ActivityMarkPatch = Partial<Record<ActivityMarkField, Record<string,
 
 export function isActivityMarkPatchEmpty(patch: ActivityMarkPatch): boolean {
   return ACTIVITY_MARK_FIELDS.every((field) => Object.keys(patch[field] ?? {}).length === 0)
+}
+
+/** Return a copy of `patch` restricted to `fields`, omitting empty or disallowed fields. */
+export function filterActivityMarkPatch(
+  patch: ActivityMarkPatch,
+  fields: readonly ActivityMarkField[]
+): ActivityMarkPatch {
+  const filtered: ActivityMarkPatch = {}
+  for (const field of fields) {
+    const changes = patch[field]
+    if (changes && Object.keys(changes).length > 0) {
+      filtered[field] = { ...changes }
+    }
+  }
+  return filtered
 }
 
 function usableMark(value: unknown): value is number {
@@ -40,8 +60,8 @@ export function capActivityReadMarks(
 /**
  * Applies `patch` over `marks` and returns the marks plus only the changes that took effect.
  * - A read never moves back (max), so two devices reading in either order agree; null still deletes (unread).
- * - Read and clear stamps are capped at `hostNow`: a device whose clock runs ahead can't hide turns still to come.
- * - Clear and manual unread take the last write, so Undo can lower a clear cutoff.
+ * - Read, clear, and session-completion stamps are capped at `hostNow`: a fast clock can't hide future turns.
+ * - Clear, completion, and manual unread take the last write, so Undo can lower or clear a watermark.
  */
 export function applyActivityMarkPatch(
   marks: ActivityMarks,

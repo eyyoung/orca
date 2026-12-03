@@ -28,6 +28,7 @@ import {
 import { appendJournalSqlEvent } from './journal-sql-event-tail'
 import { JournalDerivedTurnScope } from './projection/journal-derived-turn-scope'
 import { journalItemRevisionValue } from './projection/journal-item-fold'
+import { journalReplacementItemActivity } from './projection/journal-message-activity'
 import { assertJournalFence } from './writing/journal-write-guards'
 import { queueClearRestatement, writeJournalDomainQueueClear } from './journal-domain-queue-clear'
 import { restoreRetainedFailures, retainedFailures } from './journal-domain-retained-failures'
@@ -270,7 +271,7 @@ export function replaceJournalDomainContext(
       sequence,
       savedAt,
       { items: written.map(journalDomainEventItem), submissions: [], cards: [] },
-      { fence, observedAt: savedAt }
+      journalReplacementItemActivity(fence, savedAt, rendered, previous)
     )
   }
   restoreRetainedFailures(db, target, retained)

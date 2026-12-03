@@ -248,11 +248,20 @@ export function applyJournalDomainQueueCommand(
   if (!commit.inputChanged) {
     return commit
   }
-  appendJournalSqlEvent(db, target, sequence, savedAt, {
-    items: [],
-    submissions: [],
-    cards: [...commit.cards, ...placements].map((card) => card.messageId)
-  })
+  appendJournalSqlEvent(
+    db,
+    target,
+    sequence,
+    savedAt,
+    {
+      items: [],
+      submissions: [],
+      cards: [...commit.cards, ...placements].map((card) => card.messageId)
+    },
+    operation.kind === 'queue-insert' && commit.insertedCardIds.length > 0
+      ? { messageAt: savedAt }
+      : undefined
+  )
   commit.cursor = { epoch: target.epoch, sequence }
   return commit
 }

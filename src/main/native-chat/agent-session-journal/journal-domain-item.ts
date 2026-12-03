@@ -1,7 +1,6 @@
 import type { JournalDomainItemWrite, JournalDomainItemCommit } from './journal-domain-item-write'
 import { capturePRPendingAction } from '../../github/pr-watch/pr-pending-actions'
 import { withUncappedToolOutput } from './journal-tool-output-cap'
-import { PULL_REQUEST_EVENT_PRESENTATION } from '../../../shared/native-chat/transcript/notices/native-chat-pull-request-event'
 import { JournalSqlScope } from './journal-sql-scope'
 import {
   journalDomainNewestTurn,
@@ -22,6 +21,7 @@ import type { JournalStopSettleFact } from './journal-writer-host-facts'
 import { journalItemRevisionValue } from './projection/journal-item-fold'
 import { isProviderUserMessageEcho } from './projection/journal-item-echo'
 import { isJournalProviderActivity } from './projection/journal-provider-activity'
+import { journalDomainItemActivity } from './projection/journal-message-activity'
 import {
   acceptJournalSqlMessageEcho,
   matchJournalSqlMessageEcho,
@@ -290,13 +290,13 @@ export function applyJournalDomainItem(
       submissions: result.receipts.map((receipt) => receipt.clientMessageId),
       cards: result.cards.map((card) => card.messageId)
     },
-    {
-      fence: row.fence,
-      observedAt:
-        row.body.kind === 'status' && row.body.presentation === PULL_REQUEST_EVENT_PRESENTATION
-          ? 0
-          : row.ts
-    }
+    journalDomainItemActivity(
+      row,
+      next,
+      previous,
+      input.kind === 'text-snapshot',
+      scope.kind === 'turn' ? item(scope.turnItemId)?.body : undefined
+    )
   )
   return result
 }

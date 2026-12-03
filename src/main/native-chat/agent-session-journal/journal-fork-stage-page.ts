@@ -13,6 +13,7 @@ import {
 } from './journal-domain-import-rows'
 import { JournalDerivedTurnScope } from './projection/journal-derived-turn-scope'
 import { journalItemRevisionValue } from './projection/journal-item-fold'
+import { journalItemMessageAt } from './projection/journal-message-activity'
 import {
   agentSessionAttachmentReferences,
   agentSessionAttachmentStoreRoot
@@ -204,6 +205,10 @@ export function applyJournalForkStagePage(
     next.count++
     next.lastItemId = itemId
     next.lastActivity = Math.max(next.lastActivity, item.observedAt)
+    next.lastMessage = Math.max(
+      next.lastMessage,
+      journalItemMessageAt({ body: item.body, ts: item.observedAt, linkage: item, previous })
+    )
     accepted++
     units++
     bytes += size

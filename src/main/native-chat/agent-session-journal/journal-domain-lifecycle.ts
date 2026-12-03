@@ -20,6 +20,7 @@ import { appendJournalSqlEvent } from './journal-sql-event-tail'
 import { spendJournalSqlCommandCards } from './journal-sql-message-effects'
 import { writeJournalDomainLifecycleItem } from './journal-domain-lifecycle-item'
 import { observeJournalDomainInputItem } from './journal-domain-input-ends'
+import { journalItemMessageAt } from './projection/journal-message-activity'
 
 export type JournalDomainLifecycleCommit = JournalWriterPublication & {
   cursor: AgentJournalCursor
@@ -120,6 +121,7 @@ export function applyJournalDomainLifecycle(
       typeof writeJournalDomainLifecycleItem
     >['inputObservation'][] = []
     const removedItemIds: string[] = []
+    let messageAt = 0
     const head = db
       .prepare(`SELECT highest_fence FROM journal_chat_state WHERE session_id=? AND epoch=?`)
       .get(target.sessionId, target.epoch)!
@@ -190,6 +192,21 @@ export function applyJournalDomainLifecycle(
         result.insertedItemIds ??= []
         result.insertedItemIds.push(...commit.insertedItemIds)
         changedItems.push(...commit.items)
+        const written = commit.items[0]!
+        const turnBody =
+          written.turnScope?.kind === 'turn'
+            ? readJournalDomainDispatchItem(db, target, written.turnScope.turnItemId)?.item.body
+            : undefined
+        messageAt = Math.max(
+          messageAt,
+          journalItemMessageAt({
+            body: written.body,
+            ts: mutation.observedAt ?? savedAt,
+            linkage: written,
+            previous: previous?.item,
+            turnBody
+          })
+        )
         inputObservations.push(commit.inputObservation)
         result.receipts.push(...commit.receipts)
         result.inputChanged ||= commit.receipts.length > 0
@@ -229,7 +246,7 @@ export function applyJournalDomainLifecycle(
           .map((receipt) => receipt.clientMessageId),
         cards: spent.cards.map((card) => card.messageId)
       },
-      { fence: input.fence, observedAt: savedAt }
+      { fence: input.fence, observedAt: savedAt, messageAt }
     )
     if (!oversized) {
       recordSettlement(db, target, id)

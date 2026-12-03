@@ -20,6 +20,7 @@ export type ProjectionInput = {
   observation: 'live' | 'unverifiable'
   failedAt: number | null
   sleptAt: number | null | undefined
+  lastMessageAt: number | undefined
   directory: string | undefined
 }
 export type Member = {
@@ -57,6 +58,7 @@ export function sameCapturedInput(
     previous.observation === next.observation &&
     previous.failedAt === next.failedAt &&
     previous.sleptAt === next.sleptAt &&
+    previous.lastMessageAt === next.lastMessageAt &&
     previous.directory === next.directory
   )
 }

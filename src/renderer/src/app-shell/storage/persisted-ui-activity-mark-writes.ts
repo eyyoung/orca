@@ -14,6 +14,7 @@ import { useAppStore } from '@/store'
 import type { AppState } from '@/store/types'
 import { livePaneKeysToRetain } from '@/store/slices/ui/hydrate-chat-read-marks'
 import { getStructuredAgentSessionTabsByPaneKey } from '@/components/native-chat/session/status/structured-agent-session-tabs'
+import { chatPaneKeySessionId } from '../../../../shared/agent-session/view/chat-pane-address'
 import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { noteActivityMarkPatchInFlight } from '@/store/slices/ui/activity-mark-write-rebase'
 import { requireActiveEnvironmentOrNull } from '@/web/runtime/client/web-runtime-session'
@@ -72,7 +73,12 @@ function withoutHeldPaneDeletions(patch: ActivityMarkPatch, state: AppState): Ac
     }
     const record: Record<string, number | null> = {}
     for (const [key, value] of Object.entries(changes)) {
-      if (value !== null || statuses.has(key) || !isPaneOpen(state, key)) {
+      if (
+        field === 'sessionCompletedAtByPaneKey' ||
+        value !== null ||
+        statuses.has(key) ||
+        !isPaneOpen(state, key)
+      ) {
         record[key] = value
       }
     }
@@ -82,11 +88,11 @@ function withoutHeldPaneDeletions(patch: ActivityMarkPatch, state: AppState): Ac
 }
 
 function isPaneOpen(state: AppState, paneKey: string): boolean {
-  const pane = parsePaneKey(paneKey)
-  if (pane) {
-    return state.terminalLayoutsByTabId[pane.tabId] !== undefined
+  if (chatPaneKeySessionId(paneKey) !== null) {
+    return getStructuredAgentSessionTabsByPaneKey(state.unifiedTabsByWorktree).has(paneKey)
   }
-  return getStructuredAgentSessionTabsByPaneKey(state.unifiedTabsByWorktree).has(paneKey)
+  const pane = parsePaneKey(paneKey)
+  return pane !== null && state.terminalLayoutsByTabId[pane.tabId] !== undefined
 }
 
 /** Near the host's cap, the panes open here, which its eviction must keep. */

@@ -306,6 +306,8 @@ export type AgentSessionStatusSummary = {
   updatedAt: number
   /** Date the lead status by its own lifecycle edge, never updatedAt (child rows change it). Missing/older-host dates leave readers tracking time themselves. */
   statusStartedAt?: number
+  /** Host clock of the newest real message boundary (user send, queued send, or settled main-agent turn/reply); excludes PR CI notes and streaming heartbeats. Absent on older hosts. */
+  readonly lastMessageAt?: number
 } & AgentSessionStatusPermissionFields
 
 /** `failedAt` dates the run, so a repeat failure with the same message still republishes. */

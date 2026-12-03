@@ -8,6 +8,8 @@ import { getAgentPaneExecutionHost } from '@/store/slices/agent-status/pane-auth
 import { toRuntimeExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import {
   ACTIVITY_MARK_FIELDS,
+  ACTIVITY_MARK_V1_FIELDS,
+  type ActivityMarkField,
   type ActivityMarkPatch
 } from '../../../../shared/agent-status/activity-marks/activity-mark-patch'
 import {
@@ -18,11 +20,15 @@ import { toClientPaneKey } from './activity-mark-client-pane-key'
 import { activityMarkSeedKey } from '../../../../shared/agent-status/activity-marks/activity-mark-seeds'
 import { toHostSessionPaneKey } from '../../../../shared/workspace-layout/terminal-surface-id'
 import {
+  hostSupportsActivityMarks,
+  hostSupportsActivityMarksV2,
+  type HostActivityMarkSeedKind
+} from './activity-mark-host-capabilities'
+import {
   applyReceivedActivityMarks,
   flushHeldActivityMarks,
   seedHostActivityMarks,
-  hasQueuedActivityMark,
-  hostSupportsActivityMarks
+  hasQueuedActivityMark
 } from './activity-mark-host-sync'
 
 export { toClientPaneKey }
@@ -34,6 +40,8 @@ type HostRead = {
   revision: number | null
   /** The connection the revision was read on; a reconnect reads everything again. */
   revisionAt: number | null
+  /** Whether the stored revision included v2 fields; upgrading to v2 triggers a full reset read. */
+  readV2: boolean
   unsupportedAt: number | null
   /** This client's keys the host last reported, per field, so a full read can drop the ones it no longer has. */
   received: Set<string>
@@ -75,6 +83,7 @@ export function readHostActivityMarks(environmentId: string): void {
       epoch: null,
       revision: null,
       revisionAt: null,
+      readV2: false,
       unsupportedAt: null,
       received: new Set(),
       retryTimer: null
@@ -105,13 +114,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** The host's marks in this client's keys; malformed entries are dropped. */
-function toClientPatch(raw: unknown): ActivityMarkPatch {
+/** The host's marks in this client's keys; malformed or unsupported-version entries are dropped. */
+function toClientPatch(raw: unknown, fields: readonly ActivityMarkField[]): ActivityMarkPatch {
   const patch: ActivityMarkPatch = {}
   if (!isRecord(raw)) {
     return patch
   }
-  for (const field of ACTIVITY_MARK_FIELDS) {
+  for (const field of fields) {
     const changes = raw[field]
     if (!isRecord(changes)) {
       continue
@@ -142,17 +151,20 @@ function applyResult(
   environmentId: string,
   read: HostRead,
   result: AgentActivityMarksResult,
-  generation: number
+  generation: number,
+  supportsV2: boolean
 ): void {
   read.epoch = result.epoch
   read.revision = result.revision
   read.revisionAt = generation
+  read.readV2 = supportsV2
   if ('unchanged' in result) {
     return
   }
-  const patch = toClientPatch(result.marks)
+  const fields = supportsV2 ? ACTIVITY_MARK_FIELDS : ACTIVITY_MARK_V1_FIELDS
+  const patch = toClientPatch(result.marks, fields)
   const reported = new Set<string>()
-  for (const field of ACTIVITY_MARK_FIELDS) {
+  for (const field of fields) {
     for (const [key, value] of Object.entries(patch[field] ?? {})) {
       const id = `${field}\u0000${key}`
       if (value === null) {
@@ -167,7 +179,7 @@ function applyResult(
     for (const id of read.received) {
       if (!reported.has(id)) {
         const split = id.indexOf('\u0000')
-        const field = ACTIVITY_MARK_FIELDS.find((candidate) => candidate === id.slice(0, split))
+        const field = fields.find((candidate) => candidate === id.slice(0, split))
         if (field) {
           ;(patch[field] ??= {})[id.slice(split + 1)] = null
         }
@@ -178,9 +190,12 @@ function applyResult(
     // Until this device has once sent the host its own marks, the host lacking one may never have had it: sent.
     const state = useAppStore.getState()
     const hostId = toRuntimeExecutionHostId(environmentId)
-    const seeded = state.activityMarkSeeds.includes(activityMarkSeedKey('host', environmentId))
+    const seededV1 = state.activityMarkSeeds.includes(activityMarkSeedKey('host', environmentId))
+    const seededV2 =
+      !supportsV2 || state.activityMarkSeeds.includes(activityMarkSeedKey('host-v2', environmentId))
     const seed: ActivityMarkPatch = {}
-    for (const field of ACTIVITY_MARK_FIELDS) {
+    for (const field of fields) {
+      const seeded = field === 'sessionCompletedAtByPaneKey' ? seededV2 : seededV1
       for (const key of Object.keys(state[field])) {
         if (
           !reported.has(`${field}\u0000${key}`) &&
@@ -197,14 +212,18 @@ function applyResult(
         }
       }
     }
-    if (!seeded) {
-      seedHostActivityMarks(environmentId, seed)
+    const unseededKinds: HostActivityMarkSeedKind[] = [
+      ...(!seededV1 ? (['host'] as const) : []),
+      ...(supportsV2 && !seededV2 ? (['host-v2'] as const) : [])
+    ]
+    if (unseededKinds.length > 0) {
+      seedHostActivityMarks(environmentId, seed, unseededKinds)
     }
     read.received = reported
   } else {
     reported.forEach((id) => read.received.add(id))
   }
-  for (const field of ACTIVITY_MARK_FIELDS) {
+  for (const field of fields) {
     const changes = patch[field]
     if (!changes) {
       continue
@@ -227,8 +246,12 @@ async function readHost(environmentId: string, read: HostRead, attempt: number):
   }
   read.reading = true
   const generation = getRuntimeEnvironmentConnectionGeneration(environmentId)
+  const supportsV2 = hostSupportsActivityMarksV2(environmentId)
   const since =
-    read.epoch !== null && read.revision !== null && read.revisionAt === generation
+    read.epoch !== null &&
+    read.revision !== null &&
+    read.revisionAt === generation &&
+    read.readV2 === supportsV2
       ? { epoch: read.epoch, sinceRevision: read.revision }
       : {}
   let failed = false
@@ -241,7 +264,7 @@ async function readHost(environmentId: string, read: HostRead, attempt: number):
       { suppressFeatureInteraction: true, background: true }
     )
     if (isRecord(result) && typeof result.epoch === 'string') {
-      applyResult(environmentId, read, result, generation)
+      applyResult(environmentId, read, result, generation, supportsV2)
     }
   } catch (error) {
     if (error instanceof RuntimeRpcCallError && error.code === 'method_not_found') {

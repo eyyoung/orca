@@ -126,6 +126,7 @@ export function resolveFocusedGlobalSession(
     manuallyUnreadTurnsByPaneKey: state.manuallyUnreadTurnsByPaneKey,
     sessionCompletedAtByPaneKey: state.sessionCompletedAtByPaneKey,
     lastSessionUserActivityAtByPaneKey: state.lastSessionUserActivityAtByPaneKey,
+    hostLastMessageAtByPaneKey: state.structuredChatLastMessageAtByPaneKey,
     generatedTitlesEnabled: state.settings?.tabAutoGenerateTitle === true,
     showChildAgents: true,
     showBotSessions: true,

@@ -229,7 +229,11 @@ export function applyJournalDomainCommandTurn(
           submissions: [],
           cards: step.cards.map((card) => card.messageId)
         },
-        { fence: dispatch.fence, observedAt: savedAt }
+        {
+          fence: dispatch.fence,
+          observedAt: savedAt,
+          messageAt: dispatch.state === 'rejected' ? savedAt : 0
+        }
       )
       step.cursor = { epoch: target.epoch, sequence }
       step.coordinates.push({

@@ -30,6 +30,7 @@ export type StructuredAgentSessionJournalProjection = {
   contextId: string | null
   sequence: number
   lastActivityAt: number
+  lastMessageAt: number
   fence: number | undefined
   /** Live authority may change without a journal row. */
   liveFence: number | null
@@ -290,6 +291,7 @@ export class StructuredAgentSessionJournalProjections {
     const projection: StructuredAgentSessionJournalProjection = {
       ...result.cursor,
       lastActivityAt: result.lastActivityAt,
+      lastMessageAt: result.lastMessageAt,
       contextId,
       fence: authority.record?.currentFence,
       liveFence: result.work.liveFence,

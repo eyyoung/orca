@@ -14,7 +14,7 @@ export function appendJournalSqlEvent(
   sequence: number,
   savedAt: number,
   changes: JournalDomainEventChanges,
-  activity?: { fence: number; observedAt: number }
+  activity?: { fence?: number; observedAt?: number; messageAt?: number }
 ): void {
   const prefix = [target.sessionId, target.epoch] as const
   const json = JSON.stringify(changes)
@@ -23,12 +23,14 @@ export function appendJournalSqlEvent(
     invalidateJournalDomainQueue(db, target, sequence)
   }
   db.prepare(`UPDATE journal_chat_state SET last_sequence=?, retained_sequence=MAX(retained_sequence,?),
-    highest_fence=MAX(highest_fence,?), last_activity_at=MAX(last_activity_at,?)
+    highest_fence=MAX(highest_fence,?), last_activity_at=MAX(last_activity_at,?),
+    last_message_at=MAX(last_message_at,?)
     WHERE session_id=? AND epoch=?`).run(
     sequence,
     oversized ? sequence : Math.max(0, sequence - MAX_EVENT_SEQUENCES),
     activity?.fence ?? 0,
     activity?.observedAt ?? 0,
+    activity?.messageAt ?? 0,
     ...prefix
   )
   db.prepare(`INSERT INTO journal_events(session_id,epoch,sequence,saved_at,changes_json)

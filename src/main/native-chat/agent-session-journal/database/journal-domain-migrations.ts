@@ -37,7 +37,8 @@ const ADDITIVE_COLUMNS = [
   ['journal_items', 'output_blob', 'BLOB'],
   ['journal_items', 'wire_blob', 'BLOB'],
   ['journal_items', 'item_owner_json', 'TEXT'],
-  ['journal_queue_cards', 'item_owner_json', 'TEXT']
+  ['journal_queue_cards', 'item_owner_json', 'TEXT'],
+  ['journal_chat_state', 'last_message_at', 'INTEGER NOT NULL DEFAULT 0']
 ] as const
 
 /** Added without a user_version change: released builds name their columns and never read them. */

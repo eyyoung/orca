@@ -195,7 +195,7 @@ export class JournalForkStages {
     const sequence = stage.count + 1
     this.db
       .prepare(`UPDATE journal_chat_state SET epoch=?,last_sequence=?,retained_sequence=?,highest_fence=?,context_boundary=0,
-      last_activity_at=?,derived_turn_item_id=?,history_origin_json=?,queue_latest_stop_json=NULL,queue_manual_stop_json=NULL,
+      last_activity_at=?,last_message_at=?,derived_turn_item_id=?,history_origin_json=?,queue_latest_stop_json=NULL,queue_manual_stop_json=NULL,
       queue_resumed_sequence=0,queue_reopened_sequence=0,queue_clear_sequence=NULL,queue_clear_operation_id=NULL,queue_clear_lifted=0,
       queue_failure_boundary=0,accepted_handover_sequence=0,queue_revision=0,submissions_revision=0 WHERE session_id=?`)
       .run(
@@ -204,6 +204,7 @@ export class JournalForkStages {
         sequence,
         stage.fence,
         stage.lastActivity,
+        stage.lastMessage,
         stage.derived,
         origin ? JSON.stringify(origin) : null,
         stage.target.sessionId
@@ -253,7 +254,8 @@ export class JournalForkStages {
       count: 0,
       lastItemId: null,
       derived: null,
-      lastActivity: 0
+      lastActivity: 0,
+      lastMessage: 0
     }
     this.live.set(stage.token, stage)
     return { token: stage.token }

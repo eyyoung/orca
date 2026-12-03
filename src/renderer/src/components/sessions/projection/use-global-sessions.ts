@@ -49,6 +49,7 @@ function sameGlobalSessionStoreInputs(a: AppState, b: AppState): boolean {
     a.ptyIdsByTabId === b.ptyIdsByTabId &&
     a.unifiedTabsByWorktree === b.unifiedTabsByWorktree &&
     a.structuredChatSleptAtByPaneKey === b.structuredChatSleptAtByPaneKey &&
+    a.structuredChatLastMessageAtByPaneKey === b.structuredChatLastMessageAtByPaneKey &&
     a.sleepingAgentSessionsByPaneKey === b.sleepingAgentSessionsByPaneKey &&
     a.acknowledgedAgentsByPaneKey === b.acknowledgedAgentsByPaneKey &&
     a.manuallyUnreadTurnsByPaneKey === b.manuallyUnreadTurnsByPaneKey &&
@@ -176,6 +177,7 @@ export function useGlobalSessions(
       manuallyUnreadTurnsByPaneKey: state.manuallyUnreadTurnsByPaneKey,
       sessionCompletedAtByPaneKey: state.sessionCompletedAtByPaneKey,
       lastSessionUserActivityAtByPaneKey: state.lastSessionUserActivityAtByPaneKey,
+      hostLastMessageAtByPaneKey: state.structuredChatLastMessageAtByPaneKey,
       generatedTitlesEnabled: state.settings?.tabAutoGenerateTitle === true,
       showChildAgents,
       showBotSessions,

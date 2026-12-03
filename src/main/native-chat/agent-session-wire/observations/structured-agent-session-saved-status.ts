@@ -49,7 +49,7 @@ export function savedStructuredAgentSessionStatus(
     runtimePermission: null,
     ...(turn?.reply ? { lastAssistantMessage: turn.reply } : {}),
     ...(outcome ? { turnOutcome: outcome } : {}),
-    ...(at !== undefined ? { statusStartedAt: at } : {}),
+    ...(at !== undefined ? { statusStartedAt: at, lastMessageAt: at } : {}),
     ...(model ? { model } : {}),
     ...(isAgentSessionInteractionMode(interactionMode) ? { interactionMode } : {}),
     ...(isAgentChatPermissionMode(record.permissionMode)

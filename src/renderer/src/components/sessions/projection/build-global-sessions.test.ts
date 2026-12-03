@@ -508,6 +508,105 @@ describe('Global Sessions completion & auto-reopen state machine', () => {
     expect(finishedTurn.activeSessions.map((s) => s.paneKey)).toEqual([key])
     expect(finishedTurn.completedSessions).toEqual([])
   })
+
+  it('orders cross-device follow-ups via hostLastMessageAt and auto-reopens completed sessions when another device sends a message', () => {
+    const olderLocalKey = chatPaneKey('older-local')
+    const remoteWorkingKey = chatPaneKey('remote-working-followup')
+    const remoteCompletedKey = chatPaneKey('remote-completed-reopen')
+
+    // Before another device sends a message: remoteCompletedKey stays completed and remoteWorkingKey ranks below olderLocalKey.
+    const before = buildGlobalSessions(
+      baseArgs({
+        unifiedTabsByWorktree: {
+          [WORKTREE.id]: [
+            makeChatTab('older-local', { createdAt: 1_000 }),
+            makeChatTab('remote-working-followup', { createdAt: 1_100 }),
+            makeChatTab('remote-completed-reopen', { createdAt: 1_200 })
+          ]
+        },
+        agentStatusByPaneKey: new Map([
+          [
+            olderLocalKey,
+            makeEntry(olderLocalKey, { state: 'done', stateStartedAt: 4_000, turnEndedAt: 4_000 })
+          ],
+          [
+            remoteWorkingKey,
+            makeEntry(remoteWorkingKey, {
+              state: 'working',
+              stateStartedAt: 3_000,
+              turnStartedAt: 3_000,
+              updatedAt: 49_000
+            })
+          ],
+          [
+            remoteCompletedKey,
+            makeEntry(remoteCompletedKey, {
+              state: 'done',
+              stateStartedAt: 2_000,
+              turnEndedAt: 2_000,
+              updatedAt: 49_000
+            })
+          ]
+        ]),
+        hostLastMessageAtByPaneKey: {
+          [remoteWorkingKey]: 3_000,
+          [remoteCompletedKey]: 2_000
+        },
+        sessionCompletedAtByPaneKey: { [remoteCompletedKey]: 5_000 }
+      })
+    )
+    expect(before.activeSessions.map((s) => s.paneKey)).toEqual([olderLocalKey, remoteWorkingKey])
+    expect(before.completedSessions.map((s) => s.paneKey)).toEqual([remoteCompletedKey])
+
+    // Another device queues a follow-up on remoteWorkingKey (6_500) and sends a new message on remoteCompletedKey (6_000).
+    // Even if status/statusStartedAt have not moved yet, hostLastMessageAt reorders active sessions and reopens the completed session.
+    const after = buildGlobalSessions(
+      baseArgs({
+        unifiedTabsByWorktree: {
+          [WORKTREE.id]: [
+            makeChatTab('older-local', { createdAt: 1_000 }),
+            makeChatTab('remote-working-followup', { createdAt: 1_100 }),
+            makeChatTab('remote-completed-reopen', { createdAt: 1_200 })
+          ]
+        },
+        agentStatusByPaneKey: new Map([
+          [
+            olderLocalKey,
+            makeEntry(olderLocalKey, { state: 'done', stateStartedAt: 4_000, turnEndedAt: 4_000 })
+          ],
+          [
+            remoteWorkingKey,
+            makeEntry(remoteWorkingKey, {
+              state: 'working',
+              stateStartedAt: 3_000,
+              turnStartedAt: 3_000,
+              updatedAt: 49_000
+            })
+          ],
+          [
+            remoteCompletedKey,
+            makeEntry(remoteCompletedKey, {
+              state: 'done',
+              stateStartedAt: 2_000,
+              turnEndedAt: 2_000,
+              updatedAt: 49_000
+            })
+          ]
+        ]),
+        hostLastMessageAtByPaneKey: {
+          [remoteWorkingKey]: 6_500,
+          [remoteCompletedKey]: 6_000
+        },
+        sessionCompletedAtByPaneKey: { [remoteCompletedKey]: 5_000 }
+      })
+    )
+    expect(after.activeSessions.map((s) => s.paneKey)).toEqual([
+      remoteWorkingKey,
+      remoteCompletedKey,
+      olderLocalKey
+    ])
+    expect(after.completedSessions).toEqual([])
+  })
 })
 
 describe('Completion actions, idempotent Undo, and store cap invariants', () => {

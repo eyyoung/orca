@@ -44,6 +44,14 @@ const EMPTY_WSL_STATUSES: Readonly<Record<string, { state?: string; distro?: str
   Object.freeze({})
 const SPINNER_DELAY_MS = 200
 
+async function runWithFinally(work: () => Promise<void>, onFinally: () => void): Promise<void> {
+  try {
+    await work()
+  } finally {
+    onFinally()
+  }
+}
+
 export function useQuickSessionComposer(args: {
   modalData: ComposerModalData
   cardProps: Pick<
@@ -99,9 +107,9 @@ export function useQuickSessionComposer(args: {
             sshTargetLabels: s.sshTargetLabels,
             sshConnectionStates: s.sshConnectionStates,
             runtimeEnvironments: s.runtimeEnvironments,
-            worktreesByRepo: selectWorktreesByRepo(s),
-            detectedWorktreesByRepo: selectDetectedWorktreesByRepo(s),
-            folderWorkspaces: selectFolderWorkspaces(s),
+            repoWorktrees: selectWorktreesByRepo(s),
+            detectedRepoWorktrees: selectDetectedWorktreesByRepo(s),
+            folders: selectFolderWorkspaces(s),
             projectGroups: s.projectGroups,
             wslHostStatuses: s.wslHostStatuses
           }
@@ -150,9 +158,9 @@ export function useQuickSessionComposer(args: {
         selectedRepoConnectionId: args.cardProps.selectedRepoConnectionId,
         hostOptions,
         wslHostStatuses: storeSnapshot?.wslHostStatuses ?? EMPTY_WSL_STATUSES,
-        worktreesByRepo: storeSnapshot?.worktreesByRepo ?? EMPTY_WORKTREES_BY_REPO,
-        detectedWorktreesByRepo: storeSnapshot?.detectedWorktreesByRepo ?? EMPTY_DETECTED_BY_REPO,
-        folderWorkspaces: storeSnapshot?.folderWorkspaces ?? EMPTY_FOLDER_WORKSPACES,
+        worktreesByRepo: storeSnapshot?.repoWorktrees ?? EMPTY_WORKTREES_BY_REPO,
+        detectedWorktreesByRepo: storeSnapshot?.detectedRepoWorktrees ?? EMPTY_DETECTED_BY_REPO,
+        folderWorkspaces: storeSnapshot?.folders ?? EMPTY_FOLDER_WORKSPACES,
         projectGroups: storeSnapshot?.projectGroups ?? EMPTY_PROJECT_GROUPS
       }),
     [
@@ -211,40 +219,43 @@ export function useQuickSessionComposer(args: {
         setShowSpinner(true)
       }
     }, SPINNER_DELAY_MS)
-    try {
-      const outcome = await submitQuickSession({
-        target,
-        quickAgent: args.quickAgent,
-        quickAgentSurface: args.quickAgentSurface,
-        launchChoice: args.launchChoice,
-        pickerDraft: args.pickerDraft,
-        pickerEntry: args.pickerEntry,
-        isSubmissionCancelled: args.isSubmissionCancelled,
-        submitFolderTarget: args.submitFolderTarget
-      })
-      if (args.isSubmissionCancelled() || outcome.status === 'cancelled') {
-        return
-      }
-      if (outcome.status === 'failed') {
+    await runWithFinally(
+      async () => {
+        const outcome = await submitQuickSession({
+          target,
+          quickAgent: args.quickAgent,
+          quickAgentSurface: args.quickAgentSurface,
+          launchChoice: args.launchChoice,
+          pickerDraft: args.pickerDraft,
+          pickerEntry: args.pickerEntry,
+          isSubmissionCancelled: args.isSubmissionCancelled,
+          submitFolderTarget: args.submitFolderTarget
+        })
+        if (args.isSubmissionCancelled() || outcome.status === 'cancelled') {
+          return
+        }
+        if (outcome.status === 'failed') {
+          if (mountedRef.current) {
+            setScopedError({ scopeKey, error: outcome.error })
+          }
+          return
+        }
+        if (outcome.status === 'launched') {
+          args.onClose()
+          if (outcome.focusTerminalTabId) {
+            const tabId = outcome.focusTerminalTabId
+            requestAnimationFrame(() => focusTerminalTabSurface(tabId))
+          }
+        }
+      },
+      () => {
+        clearSpinnerTimer()
         if (mountedRef.current) {
-          setScopedError({ scopeKey, error: outcome.error })
-        }
-        return
-      }
-      if (outcome.status === 'launched') {
-        args.onClose()
-        if (outcome.focusTerminalTabId) {
-          const tabId = outcome.focusTerminalTabId
-          requestAnimationFrame(() => focusTerminalTabSurface(tabId))
+          setSubmitting(false)
+          setShowSpinner(false)
         }
       }
-    } finally {
-      clearSpinnerTimer()
-      if (mountedRef.current) {
-        setSubmitting(false)
-        setShowSpinner(false)
-      }
-    }
+    )
   }, [args, clearSpinnerTimer, directSessionDisabled, mountedRef, scopeKey, target])
 
   const sessionCardMode: QuickSessionCardModeProps | undefined = isSessionMode

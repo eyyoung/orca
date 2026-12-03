@@ -53,6 +53,7 @@ export class JournalSqlStatusContext {
   readonly epoch: string
   readonly sequence: number
   readonly lastActivityAt: number
+  readonly lastMessageAt: number
   private recoverable: AgentJournalSubmission[] | undefined
   readonly submissionCount: number
   readonly stop: JournalLatestStop | null
@@ -80,6 +81,7 @@ export class JournalSqlStatusContext {
     this.epoch = journalContextEpoch(scope.epoch, Number(row.context_boundary))
     this.sequence = Number(row.last_sequence)
     this.lastActivityAt = Number(row.last_activity_at)
+    this.lastMessageAt = Number(row.last_message_at ?? 0)
     this.submissionCount = Number(row.submission_count)
     this.stop =
       row.queue_latest_stop_json === null

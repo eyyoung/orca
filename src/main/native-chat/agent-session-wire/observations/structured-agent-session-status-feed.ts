@@ -208,6 +208,7 @@ export class StructuredAgentSessionStatusFeed {
       session,
       starting: this.deps.starting?.(sessionId),
       lastActivityAt: projection.lastActivityAt,
+      lastMessageAt: projection.lastMessageAt,
       record,
       state: projection.state,
       stopping: projection.stopping,

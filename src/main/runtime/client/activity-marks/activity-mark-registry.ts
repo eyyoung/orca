@@ -35,7 +35,8 @@ function readMarks(ui: Readonly<PersistedUIState>): ActivityMarks {
   return {
     acknowledgedAgentsByPaneKey: ui.acknowledgedAgentsByPaneKey ?? EMPTY,
     activityClearedAtByPaneKey: ui.activityClearedAtByPaneKey ?? EMPTY,
-    manuallyUnreadTurnsByPaneKey: ui.manuallyUnreadTurnsByPaneKey ?? EMPTY
+    manuallyUnreadTurnsByPaneKey: ui.manuallyUnreadTurnsByPaneKey ?? EMPTY,
+    sessionCompletedAtByPaneKey: ui.sessionCompletedAtByPaneKey ?? EMPTY
   }
 }
 
@@ -45,7 +46,8 @@ function storedRecords(
   return {
     acknowledgedAgentsByPaneKey: ui.acknowledgedAgentsByPaneKey,
     activityClearedAtByPaneKey: ui.activityClearedAtByPaneKey,
-    manuallyUnreadTurnsByPaneKey: ui.manuallyUnreadTurnsByPaneKey
+    manuallyUnreadTurnsByPaneKey: ui.manuallyUnreadTurnsByPaneKey,
+    sessionCompletedAtByPaneKey: ui.sessionCompletedAtByPaneKey
   }
 }
 
@@ -67,18 +69,21 @@ export class ActivityMarkRegistry {
   constructor(private readonly store: MarkStore) {
     const ui = store.getUI()
     this.current = readMarks(ui)
-    // Restored read and clear stamps past the host clock are bounded before the first snapshot goes out.
+    // Restored read, clear, and completion stamps past the host clock are bounded before the first snapshot goes out.
     const now = Date.now()
     const reads = capActivityReadMarks(this.current.acknowledgedAgentsByPaneKey, now)
     const clears = capActivityReadMarks(this.current.activityClearedAtByPaneKey, now)
+    const completed = capActivityReadMarks(this.current.sessionCompletedAtByPaneKey, now)
     if (
       reads !== this.current.acknowledgedAgentsByPaneKey ||
-      clears !== this.current.activityClearedAtByPaneKey
+      clears !== this.current.activityClearedAtByPaneKey ||
+      completed !== this.current.sessionCompletedAtByPaneKey
     ) {
       this.current = {
         ...this.current,
         acknowledgedAgentsByPaneKey: reads,
-        activityClearedAtByPaneKey: clears
+        activityClearedAtByPaneKey: clears,
+        sessionCompletedAtByPaneKey: completed
       }
       store.updateUI({
         ...(reads !== ui.acknowledgedAgentsByPaneKey
@@ -86,6 +91,9 @@ export class ActivityMarkRegistry {
           : {}),
         ...(clears !== ui.activityClearedAtByPaneKey
           ? { activityClearedAtByPaneKey: { ...clears } }
+          : {}),
+        ...(completed !== ui.sessionCompletedAtByPaneKey
+          ? { sessionCompletedAtByPaneKey: { ...completed } }
           : {})
       })
     }
@@ -245,7 +253,8 @@ function snapshot(marks: ActivityMarks): ActivityMarkPatch {
   return {
     acknowledgedAgentsByPaneKey: { ...marks.acknowledgedAgentsByPaneKey },
     activityClearedAtByPaneKey: { ...marks.activityClearedAtByPaneKey },
-    manuallyUnreadTurnsByPaneKey: { ...marks.manuallyUnreadTurnsByPaneKey }
+    manuallyUnreadTurnsByPaneKey: { ...marks.manuallyUnreadTurnsByPaneKey },
+    sessionCompletedAtByPaneKey: { ...marks.sessionCompletedAtByPaneKey }
   }
 }
 

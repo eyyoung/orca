@@ -5,13 +5,13 @@ import { useAppStore } from '@/store'
 import { createHostRetryBackoff } from '@/lib/send-retry-scheduling'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
-import { readCachedRuntimeEnvironmentCapability } from '@/runtime/rpc/compatibility/runtime-compatibility-cache'
 import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import type { AppState } from '@/store/types'
 import {
   ACTIVITY_MARK_FIELDS,
   chunkActivityMarkPatch,
   diffActivityMarks,
+  filterActivityMarkPatch,
   isActivityMarkPatchEmpty,
   type ActivityMarkField,
   type ActivityMarkPatch,
@@ -21,13 +21,26 @@ import {
   AGENT_ACTIVITY_MARK_MAX_KEYS,
   AGENT_ACTIVITY_MARK_METHOD
 } from '../../../../shared/rpc-contract/agent-activity/agent-activity-marks-params'
-import { AGENT_ACTIVITY_MARKS_RUNTIME_CAPABILITY } from '../../../../shared/remote-runtime/protocol/activity-marks-runtime-capabilities'
 import { toHostSessionPaneKey } from '../../../../shared/workspace-layout/terminal-surface-id'
 import { activityMarkSeedKey } from '../../../../shared/agent-status/activity-marks/activity-mark-seeds'
 import { provideQueuedWebReadCheck } from '@/store/slices/ui/activity-mark-write-rebase'
 import { requireActiveEnvironmentOrNull } from '@/web/runtime/client/web-runtime-session'
-import { parseExecutionHostId } from '../../../../shared/execution-host/execution-host'
-import { getAgentPaneExecutionHost } from '@/store/slices/agent-status/pane-authority/agent-pane-execution-host'
+import {
+  activityMarkFieldsForHost,
+  activityMarkHostOfPane,
+  applyExactActivityMarks,
+  hostSupportsActivityMarks,
+  hostSupportsActivityMarksV2,
+  readStoreActivityMarks,
+  type HostActivityMarkSeedKind
+} from './activity-mark-host-capabilities'
+
+export {
+  activityMarkHostOfPane,
+  hostSupportsActivityMarks,
+  hostSupportsActivityMarksV2,
+  readStoreActivityMarks
+}
 
 // Auto-acks land in bursts as focus moves; one send per host covers the burst.
 const SEND_DEBOUNCE_MS = 100
@@ -42,45 +55,19 @@ const retries = createHostRetryBackoff()
 /** Bumped on stop: a send answered after it must not requeue or reschedule anything. */
 let generation = 0
 let onMarksSent: ((environmentId: string) => void) | null = null
-/** Hosts whose seed (`seedHostActivityMarks`) is queued or on its way. */
-const seedingHosts = new Set<string>()
-
-export function readStoreActivityMarks(state: AppState): ActivityMarks {
-  return {
-    acknowledgedAgentsByPaneKey: state.acknowledgedAgentsByPaneKey,
-    activityClearedAtByPaneKey: state.activityClearedAtByPaneKey,
-    manuallyUnreadTurnsByPaneKey: state.manuallyUnreadTurnsByPaneKey
-  }
-}
-
-/** The paired host that runs this live pane, if any; panes of this computer (and SSH panes it runs) have none. */
-export function activityMarkHostOfPane(state: AppState, paneKey: string): string | null {
-  const entry = state.agentStatusByPaneKey.get(paneKey)
-  if (!entry) {
-    return null
-  }
-  // Chat rows and hosted terminals may carry no connection id; the pane's owner names their host.
-  const owner = parseExecutionHostId(getAgentPaneExecutionHost(state, paneKey, entry))
-  const environmentId = owner?.kind === 'runtime' ? owner.environmentId : entry.connectionId
-  return environmentId && readRuntimeStatuses().has(environmentId) ? environmentId : null
-}
-
-export function hostSupportsActivityMarks(environmentId: string): boolean {
-  return (
-    readCachedRuntimeEnvironmentCapability(
-      environmentId,
-      AGENT_ACTIVITY_MARKS_RUNTIME_CAPABILITY
-    ) !== false
-  )
-}
+/** Hosts whose seed (`seedHostActivityMarks`) is queued or on its way, by seed kind. */
+const seedingHosts = new Map<string, Set<HostActivityMarkSeedKind>>()
 
 function route(changes: ActivityMarkPatch, state: AppState): void {
   for (const field of ACTIVITY_MARK_FIELDS) {
     for (const [paneKey, value] of Object.entries(changes[field] ?? {})) {
       // A mark dropped with its pane (tab closed here) is this window's cleanup, never a host's unread: such
       // a pane has no status left, so it has no host either and is skipped.
-      const host = activityMarkHostOfPane(state, paneKey)
+      const host = activityMarkHostOfPane(state, paneKey, field)
       if (!host) {
+        continue
+      }
+      if (field === 'sessionCompletedAtByPaneKey' && !hostSupportsActivityMarksV2(host)) {
         continue
       }
       let patch = pendingByHost.get(host)
@@ -136,20 +123,37 @@ function isHostDown(environmentId: string): boolean {
   return snapshot !== undefined && snapshot.transport !== 'ready'
 }
 
+function commitHostSeeds(environmentId: string, kinds: Iterable<HostActivityMarkSeedKind>): void {
+  const addSeed = useAppStore.getState().addActivityMarkSeed
+  for (const kind of kinds) {
+    addSeed(activityMarkSeedKey(kind, environmentId))
+  }
+}
+
 /**
  * Sends this device's own marks for a host's panes that the host lacks (in the host's keys), once per host: marks
  * kept from before the host stored them. The host is seeded when they land.
  */
-export function seedHostActivityMarks(environmentId: string, marks: ActivityMarkPatch): void {
-  if (isActivityMarkPatchEmpty(marks)) {
-    useAppStore.getState().addActivityMarkSeed(activityMarkSeedKey('host', environmentId))
+export function seedHostActivityMarks(
+  environmentId: string,
+  marks: ActivityMarkPatch,
+  seedKinds: readonly HostActivityMarkSeedKind[] = ['host']
+): void {
+  const allowed = filterActivityMarkPatch(marks, activityMarkFieldsForHost(environmentId))
+  if (isActivityMarkPatchEmpty(allowed)) {
+    commitHostSeeds(environmentId, seedKinds)
     return
   }
-  seedingHosts.add(environmentId)
+  let kinds = seedingHosts.get(environmentId)
+  if (!kinds) {
+    kinds = new Set()
+    seedingHosts.set(environmentId, kinds)
+  }
+  seedKinds.forEach((kind) => kinds.add(kind))
   const patch = pendingByHost.get(environmentId) ?? {}
   pendingByHost.set(environmentId, patch)
   for (const field of ACTIVITY_MARK_FIELDS) {
-    for (const [key, value] of Object.entries(marks[field] ?? {})) {
+    for (const [key, value] of Object.entries(allowed[field] ?? {})) {
       const queued = (patch[field] ??= {})
       if (!Object.hasOwn(queued, key)) {
         queued[key] = value
@@ -180,13 +184,24 @@ function flushHost(environmentId: string): void {
     !hostSupportsActivityMarks(environmentId) ||
     useAppStore.getState().removedRuntimeEnvironmentIds?.has(environmentId)
   ) {
+    seedingHosts.delete(environmentId)
+    return
+  }
+  // Defense in depth: strip v2 fields before hitting the wire unless this host explicitly declared v2.
+  const wirePatch = filterActivityMarkPatch(patch, activityMarkFieldsForHost(environmentId))
+  if (isActivityMarkPatchEmpty(wirePatch)) {
+    const settledSeeds = seedingHosts.get(environmentId)
+    if (settledSeeds) {
+      seedingHosts.delete(environmentId)
+      commitHostSeeds(environmentId, settledSeeds)
+    }
     return
   }
   const sentIn = generation
-  inFlightByHost.set(environmentId, patch)
+  inFlightByHost.set(environmentId, wirePatch)
   let allSent = true
   void Promise.all(
-    chunkActivityMarkPatch(patch, AGENT_ACTIVITY_MARK_MAX_KEYS).map((part) =>
+    chunkActivityMarkPatch(wirePatch, AGENT_ACTIVITY_MARK_MAX_KEYS).map((part) =>
       callRuntimeRpc(
         { kind: 'environment', environmentId },
         AGENT_ACTIVITY_MARK_METHOD,
@@ -218,8 +233,10 @@ function flushHost(environmentId: string): void {
         })
     )
   ).finally(() => {
-    if (sentIn === generation && allSent && seedingHosts.delete(environmentId)) {
-      useAppStore.getState().addActivityMarkSeed(activityMarkSeedKey('host', environmentId))
+    const settledSeeds = seedingHosts.get(environmentId)
+    if (sentIn === generation && allSent && settledSeeds) {
+      seedingHosts.delete(environmentId)
+      commitHostSeeds(environmentId, settledSeeds)
     }
     if (sentIn !== generation) {
       return
@@ -262,29 +279,9 @@ export function applyReceivedActivityMarks(received: ActivityMarkPatch): void {
   if (isActivityMarkPatchEmpty(patch)) {
     return
   }
-  const next = applyExact(readStoreActivityMarks(state), patch)
-  synced = synced ? applyExact(synced, patch) : next
+  const next = applyExactActivityMarks(readStoreActivityMarks(state), patch)
+  synced = synced ? applyExactActivityMarks(synced, patch) : next
   useAppStore.setState(next)
-}
-
-function applyExact(marks: ActivityMarks, patch: ActivityMarkPatch): ActivityMarks {
-  const next = { ...marks }
-  for (const field of ACTIVITY_MARK_FIELDS) {
-    const changes = patch[field]
-    if (!changes || Object.keys(changes).length === 0) {
-      continue
-    }
-    const record = { ...next[field] }
-    for (const [key, value] of Object.entries(changes)) {
-      if (value === null) {
-        delete record[key]
-      } else {
-        record[key] = value
-      }
-    }
-    next[field] = record
-  }
-  return next
 }
 
 /** Starts sending this window's mark changes for hosted panes to their hosts; returns the stop. */
@@ -324,6 +321,7 @@ export function startActivityMarkHostSync(onSent: (environmentId: string) => voi
     generation += 1
     pendingByHost.clear()
     inFlightByHost.clear()
+    seedingHosts.clear()
     retries.clear()
     sendTimers.forEach((timer) => clearTimeout(timer))
     sendTimers.clear()

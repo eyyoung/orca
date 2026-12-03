@@ -11,7 +11,6 @@ import {
   type QuickSessionTargetResolution
 } from '@/hooks/composer-state/submission/quick-session-target-resolution'
 import { useMountedRef } from '@/hooks/useMountedRef'
-import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { startWslHostAndReloadProjects } from '@/runtime/hosts/wsl/wsl-host-user-start'
@@ -24,6 +23,29 @@ export type QuickSessionCardModeProps = {
   target: QuickSessionTargetResolution
   useWorktree: boolean
   onUseWorktreeChange: (next: boolean) => void
+}
+
+async function connectQuickSessionRuntimeHost(
+  hostOffline: Extract<QuickSessionHostOfflineInfo, { kind: 'wsl-stopped' | 'runtime-offline' }>,
+  fallbackError: string
+): Promise<void> {
+  try {
+    if (hostOffline.kind === 'wsl-stopped') {
+      await startWslHostAndReloadProjects(hostOffline.environmentId)
+      return
+    }
+    const response = await window.api.runtimeEnvironments.connect({
+      selector: hostOffline.environmentId,
+      timeoutMs: 15_000
+    })
+    unwrapRuntimeRpcResult<RuntimeStatus>(response)
+    await useAppStore.getState().readRuntimeHostStatusSnapshots()
+  } catch (error) {
+    if (hostOffline.kind === 'runtime-offline') {
+      await useAppStore.getState().readRuntimeHostStatusSnapshots()
+    }
+    toast.error(error instanceof Error ? error.message : fallbackError)
+  }
 }
 
 function QuickSessionRuntimeHostBanner({
@@ -43,33 +65,12 @@ function QuickSessionRuntimeHostBanner({
 
   const handleConnect = async (): Promise<void> => {
     setConnecting(true)
-    try {
-      if (hostOffline.kind === 'wsl-stopped') {
-        await startWslHostAndReloadProjects(hostOffline.environmentId)
-        return
-      }
-      const response = await window.api.runtimeEnvironments.connect({
-        selector: hostOffline.environmentId,
-        timeoutMs: 15_000
-      })
-      unwrapRuntimeRpcResult<RuntimeStatus>(response)
-      await useAppStore.getState().readRuntimeHostStatusSnapshots()
-    } catch (error) {
-      if (hostOffline.kind === 'runtime-offline') {
-        await useAppStore.getState().readRuntimeHostStatusSnapshots()
-      }
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : translate(
-              'auto.components.NewWorkspaceComposerCard.hostConnectionFailed',
-              'Connection failed'
-            )
-      )
-    } finally {
-      if (mountedRef.current) {
-        setConnecting(false)
-      }
+    await connectQuickSessionRuntimeHost(
+      hostOffline,
+      t('auto.components.NewWorkspaceComposerCard.hostConnectionFailed', 'Connection failed')
+    )
+    if (mountedRef.current) {
+      setConnecting(false)
     }
   }
 

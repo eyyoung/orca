@@ -3,7 +3,7 @@ import type { JournalSqlScope } from './journal-sql-scope'
 
 export function readJournalSqlStatusHead(scope: JournalSqlScope, work?: 'state' | 'input') {
   return scope.db
-    .prepare(`SELECT context_boundary,last_sequence,last_activity_at,queue_latest_stop_json,
+    .prepare(`SELECT context_boundary,last_sequence,last_activity_at,last_message_at,queue_latest_stop_json,
       (SELECT COALESCE(MAX(ordinal),-1)+1 FROM journal_submission_attempts
        WHERE session_id=? AND epoch=?) AS submission_count
       ${

@@ -46,6 +46,7 @@ export type JournalDomainImportHead = {
   highestFence: number
   contextBoundary: number
   lastActivityAt: number
+  lastMessageAt?: number
   derivedTurnItemId: string | null
   historyOrigin: JournalHistoryOrigin | null
   acceptedHandoverSequence?: number
@@ -150,6 +151,7 @@ export function prepareJournalDomainImport(
       highestFence: state.highestFence,
       contextBoundary: state.contextBoundary,
       lastActivityAt: state.lastActivityAt,
+      lastMessageAt: state.lastMessageAt,
       derivedTurnItemId: state.derivedTurnScope.snapshot(),
       historyOrigin: state.historyOrigin,
       acceptedHandoverSequence: journalInputOrder(state).links.acceptedHandover(),

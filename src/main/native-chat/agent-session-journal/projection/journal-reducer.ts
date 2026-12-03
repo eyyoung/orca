@@ -34,7 +34,7 @@ import {
 import { applyJournalDispatchRow } from './journal-dispatch-reducer'
 
 import { journalItemExecutionFence } from './journal-item-provenance'
-import { PULL_REQUEST_EVENT_PRESENTATION } from '../../../../shared/native-chat/transcript/notices/native-chat-pull-request-event'
+import { isPullRequestEventRow, journalItemMessageAt } from './journal-message-activity'
 import { retireRewoundJournalSubmission } from '../context-epochs/journal-rewind-submission-retirement'
 
 import {
@@ -60,6 +60,8 @@ export type JournalReducerState = {
   contextBoundary: number
   lastSequence: number
   lastActivityAt: number
+  /** Newest real conversation message boundary (user send, queued message, or settled main-agent turn/reply). */
+  lastMessageAt: number
   /** Earliest individually replayable sequence. */
   oldestSequence: number
   highestFence: number
@@ -111,6 +113,7 @@ export function createJournalReducerState(
     contextBoundary: 1,
     lastSequence: 0,
     lastActivityAt: 0,
+    lastMessageAt: 0,
     oldestSequence: 1,
     highestFence: 0,
     items: storage.map('items'),
@@ -166,14 +169,6 @@ export function applyMarker5JournalRow(
   journalInputOrder(state).afterRow(state, row)
 }
 
-function isPullRequestEventRow(row: JournalRow): boolean {
-  return (
-    row.kind === 'item' &&
-    row.body.kind === 'status' &&
-    row.body.presentation === PULL_REQUEST_EVENT_PRESENTATION
-  )
-}
-
 function applyJournalRowFacts(
   state: JournalReducerState,
   row: JournalRow,
@@ -190,8 +185,11 @@ function applyJournalRowFacts(
     state.historyOrigin = journalHistoryOrigin(row)
     return
   }
-  // Queued cards cannot extend working status or postpone idle sweeps.
+  // Queued cards cannot extend working status or postpone idle sweeps, but newly queued user messages advance lastMessageAt.
   if (row.kind === 'queue') {
+    if (row.change.op === 'queued') {
+      state.lastMessageAt = Math.max(state.lastMessageAt, row.ts)
+    }
     return
   }
   // A CI line is the host's note between turns, not activity in the chat.
@@ -209,13 +207,25 @@ function applyJournalRowFacts(
     if (!state.itemEchoes.has(row.itemId)) {
       acceptSubmissionFromProviderItem(state, row.itemId, itemId, row)
     }
+    const previous = state.items.get(itemId)
+    const scope = statedOrDerivedTurnScope(state, row)
     upsertJournalItem(
       state,
       itemId,
       row.revision,
-      journalRenderItem(itemId, row.revision, row.body, row, statedOrDerivedTurnScope(state, row)),
+      journalRenderItem(itemId, row.revision, row.body, row, scope),
       { fence: row.fence, ownerFence: row.ownerFence, executionOwner: row.executionOwner }
     )
+    const messageAt = journalItemMessageAt({
+      body: row.body,
+      ts: row.ts,
+      linkage: state.items.get(itemId) ?? row,
+      previous,
+      turnBody: scope.kind === 'turn' ? state.items.get(scope.turnItemId)?.body : undefined
+    })
+    if (messageAt > 0) {
+      state.lastMessageAt = Math.max(state.lastMessageAt, messageAt)
+    }
     const fence = journalItemExecutionFence(state, itemId) ?? row.fence
     observeJournalProviderActivity(state, row, row.itemId, row.body, savedAt, fence)
     return
@@ -253,6 +263,7 @@ function applyJournalRowFacts(
         if (!state.itemEchoes.has(mutation.itemId)) {
           acceptSubmissionFromProviderItem(state, mutation.itemId, itemId, row)
         }
+        const previous = state.items.get(itemId)
         const producer = journalBatchMutationProducer(row, mutation)
         const scope = statedOrDerivedTurnScope(state, mutation)
         const item = journalRenderItem(itemId, revision, body, row, scope, producer, sequenceIndex)
@@ -261,6 +272,16 @@ function applyJournalRowFacts(
           fence: row.fence,
           ownerFence: mutation.ownerFence
         })
+        const messageAt = journalItemMessageAt({
+          body,
+          ts: item.observedAt,
+          linkage: state.items.get(itemId) ?? item,
+          previous,
+          turnBody: scope.kind === 'turn' ? state.items.get(scope.turnItemId)?.body : undefined
+        })
+        if (messageAt > 0) {
+          state.lastMessageAt = Math.max(state.lastMessageAt, messageAt)
+        }
         const fence = journalItemExecutionFence(state, itemId) ?? row.fence
         observeJournalProviderActivity(state, row, mutation.itemId, body, savedAt, fence)
       } else {
@@ -271,6 +292,7 @@ function applyJournalRowFacts(
     return
   }
   if (row.kind === 'submission') {
+    state.lastMessageAt = Math.max(state.lastMessageAt, row.ts)
     applyJournalSubmission(state, row)
     return
   }

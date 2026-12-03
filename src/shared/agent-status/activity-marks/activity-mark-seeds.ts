@@ -3,8 +3,8 @@
 
 const MAX_SEEDS = 1000
 
-/** A bot's seed key (its `botRefKey`), or a paired host's for its panes' marks. */
-export function activityMarkSeedKey(kind: 'bot' | 'host', id: string): string {
+/** A bot's seed key (its `botRefKey`), or a paired host's for its panes' marks (v1 or v2 completion). */
+export function activityMarkSeedKey(kind: 'bot' | 'host' | 'host-v2', id: string): string {
   return `${kind}:${id}`
 }
 

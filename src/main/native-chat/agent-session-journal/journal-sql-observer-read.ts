@@ -34,6 +34,7 @@ export function readJournalSqlObserver(
     cursor: { epoch: context.epoch, sequence: context.sequence },
     physicalCursor: { epoch: context.scope.epoch, sequence: context.sequence },
     lastActivityAt: context.lastActivityAt,
+    lastMessageAt: context.lastMessageAt,
     authority,
     state: goalContinues ? { ...state, goalContinues } : state,
     indicators: readJournalSqlStatusIndicators(

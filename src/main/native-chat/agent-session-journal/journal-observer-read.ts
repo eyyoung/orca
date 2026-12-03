@@ -46,6 +46,7 @@ export type JournalObserverResult = {
   cursor: AgentJournalCursor
   physicalCursor: AgentJournalCursor
   lastActivityAt: number
+  lastMessageAt: number
   authority: JournalWorkAuthority
   /** goalContinues: the live provider starts the next turn itself, so a settled success is not the end. */
   state: JournalStatusState & { goalContinues?: true }

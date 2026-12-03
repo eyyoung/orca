@@ -18,6 +18,11 @@ import {
   getProjectWorktreesForHost
 } from '@/lib/workspace/catalog/project-default-checkout'
 import {
+  selectDetectedWorktreesByRepo,
+  selectFolderWorkspaces,
+  selectWorktreesByRepo
+} from '@/store/workspaces/catalog/workspace-record-fields'
+import {
   resolveQuickSessionHostOffline,
   type QuickSessionHostOfflineInfo,
   type WslHostStatusSummary
@@ -154,7 +159,7 @@ export function resolveQuickSessionTarget(input: {
     })
     const rootFolder = findProjectGroupRootFolderWorkspace(
       group,
-      input.folderWorkspaces ?? [],
+      selectFolderWorkspaces(input) ?? [],
       input.projectGroups ?? [group]
     )
     return rootFolder
@@ -183,7 +188,7 @@ export function resolveQuickSessionTarget(input: {
     return { kind: 'no-project', worktreePolicy: { mode: 'optional' }, hostOffline: null }
   }
   const executionHostId = input.executionHostId ?? getRepoExecutionHostId(repo)
-  const detected = input.detectedWorktreesByRepo?.[repo.id]
+  const detected = selectDetectedWorktreesByRepo(input)?.[repo.id]
   const hostOffline = resolveQuickSessionHostOffline({
     executionHostId,
     selectedRepoRequiresConnection: input.selectedRepoRequiresConnection === true,
@@ -193,7 +198,7 @@ export function resolveQuickSessionTarget(input: {
     detectedWorktreeList: detected
   })
   const hostWorktrees = getProjectWorktreesForHost(
-    input.worktreesByRepo[repo.id] ?? [],
+    selectWorktreesByRepo(input)[repo.id] ?? [],
     executionHostId
   ).filter((worktree) => !isWorktreeRetiredByRemoval(worktree))
   const detectedHostWorktrees = detected

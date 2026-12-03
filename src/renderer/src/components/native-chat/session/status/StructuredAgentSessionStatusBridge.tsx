@@ -99,30 +99,29 @@ function installStatusProjection(): () => void {
     )
   }
   const companions = (input: ProjectionInput, writes: StructuredChatCompanionWrite[]): void => {
-    const { member, tab, sleptAt, directory } = input
-    if (
-      current(input) &&
-      (member.group ? member.group.feed.getSessionSleepState(tab.entityId) : null) === sleptAt
-    ) {
-      writes.push({ kind: 'slept-at', paneKey: member.paneKey, sleptAt })
-    }
+    const { member, tab, sleptAt, lastMessageAt, directory } = input
     if (!current(input)) {
       return
     }
-    const latestDirectory = member.group?.feed.getSnapshot().get(tab.entityId)?.launchDirectory
-    if (latestDirectory !== directory) {
-      return
+    if ((member.group ? member.group.feed.getSessionSleepState(tab.entityId) : null) === sleptAt) {
+      writes.push({ kind: 'slept-at', paneKey: member.paneKey, sleptAt })
     }
-    writes.push(
-      directory
-        ? {
-            kind: 'launch-directory',
-            tabId: tab.id,
-            sessionId: tab.entityId,
-            launchDirectory: directory
-          }
-        : { kind: 'clear-launch-directory', tabId: tab.id, sessionId: tab.entityId }
-    )
+    const latestSummary = member.group?.feed.getSnapshot().get(tab.entityId)
+    if (latestSummary?.lastMessageAt === lastMessageAt) {
+      writes.push({ kind: 'last-message-at', paneKey: member.paneKey, lastMessageAt })
+    }
+    if (latestSummary?.launchDirectory === directory) {
+      writes.push(
+        directory
+          ? {
+              kind: 'launch-directory',
+              tabId: tab.id,
+              sessionId: tab.entityId,
+              launchDirectory: directory
+            }
+          : { kind: 'clear-launch-directory', tabId: tab.id, sessionId: tab.entityId }
+      )
+    }
   }
   const project = (inputs: ProjectionInput[]): void => {
     const removed = [...retired]
@@ -133,7 +132,10 @@ function installStatusProjection(): () => void {
       const writes: StructuredChatCompanionWrite[] = []
       for (const old of removed) {
         if (!members.has(old.paneKey)) {
-          writes.push({ kind: 'slept-at', paneKey: old.paneKey, sleptAt: undefined })
+          writes.push(
+            { kind: 'slept-at', paneKey: old.paneKey, sleptAt: undefined },
+            { kind: 'last-message-at', paneKey: old.paneKey, lastMessageAt: undefined }
+          )
         }
         const replacements = membersByTabId.get(old.tab.id) ?? []
         if (![...replacements].some((member) => member.tab.entityId === old.tab.entityId)) {
@@ -221,6 +223,7 @@ function installStatusProjection(): () => void {
             ? (getStructuredAgentSessionLaunchFailedAt(tab.entityId) ?? tab.createdAt)
             : null,
         sleptAt: group ? group.feed.getSessionSleepState(tab.entityId) : null,
+        lastMessageAt: summary?.lastMessageAt,
         directory: summary?.launchDirectory
       }
       // Launch ticks and full host ticks carry every member; skip the unchanged ones.
