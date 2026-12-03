@@ -50,6 +50,10 @@ const STATIC_TITLE_COPY = {
   'sidebar.ports.toggle': () => translate('keybindings.title.cb816639bd', 'Show ports'),
   'sidebar.sleepingWorkspaces.toggle': () =>
     translate('keybindings.title.437260810f', 'Toggle sleeping workspaces'),
+  'sidebar.sessions.toggle': () =>
+    translate('keybindings.title.sidebarSessionsToggle', 'Toggle sessions view'),
+  'session.toggleComplete': () =>
+    translate('keybindings.title.sessionToggleComplete', 'Mark session done / active'),
   'sidebar.focusWorktreeList': () =>
     translate('keybindings.title.sidebarFocusWorktreeList', 'Focus worktree list'),
   'floatingTerminal.toggle': () =>

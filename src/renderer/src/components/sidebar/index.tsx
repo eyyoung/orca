@@ -30,6 +30,7 @@ import { useWorkspaceRevealBodyRedirect } from './worktree-list/navigation/use-w
 import { resolveLeftSidebarStyleVariables } from '@/app-shell/appearance/left-sidebar-appearance'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { SidebarActivityBody } from './sidebar-activity-body'
+import { SidebarSessionsBody } from '../sessions/list/SidebarSessionsBody'
 import { LocalGitToolchainScanBanner } from '../repo/toolchain/LocalGitToolchainScanBanner'
 import { SeveredTerminalDaemonBanner } from '../maintenance/terminal-daemon/SeveredTerminalDaemonBanner'
 import { StalledTerminalDaemonBanner } from '../maintenance/terminal-daemon/StalledTerminalDaemonBanner'
@@ -118,6 +119,9 @@ function Sidebar({
   const setAgentGroupBy = useAppStore((s) => s.setAgentsGroupBy)
   const [agentQuery, setAgentQuery] = React.useState('')
   const [agentOptionsTarget, setAgentOptionsTarget] = React.useState<HTMLDivElement | null>(null)
+  const [sessionOptionsTarget, setSessionOptionsTarget] = React.useState<HTMLDivElement | null>(
+    null
+  )
   const [projectsCollapseTarget, setProjectsCollapseTarget] = React.useState<HTMLDivElement | null>(
     null
   )
@@ -125,6 +129,7 @@ function Sidebar({
   const [agentBadgeTooltipTarget, setAgentBadgeTooltipTarget] =
     React.useState<HTMLSpanElement | null>(null)
   const agentsScrollTopRef = React.useRef(0)
+  const sessionsScrollTopRef = React.useRef(0)
   // Retain collapse state and scroll geometry across Agents-list unmounts.
   const [agentsCollapsedGroupKeys, setAgentsCollapsedGroupKeys] = React.useState<
     ReadonlySet<string>
@@ -200,14 +205,14 @@ function Sidebar({
   const drawerCoversSeam =
     workspaceBoardRenderedOpen || (showAgentDashboard && agentDashboardDrawerOpen)
 
-  useWorkspaceRevealBodyRedirect(sidebarOpen && sidebarBody === 'agents')
+  useWorkspaceRevealBodyRedirect(sidebarOpen && sidebarBody !== 'workspaces')
   const projectsFirst = useAppStore((s) => s.sidebarProjectsFirst)
   const setProjectsFirst = useAppStore((s) => s.setSidebarProjectsFirst)
   const sidebarSectionDragSensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } })
   )
-  const botsShown = sidebarBody !== 'agents' && botsEnabled
+  const botsShown = sidebarBody === 'workspaces' && botsEnabled
   // Projects folds only when Bots is shown, so turning bots off always brings the list back.
   const projectsCollapsed = useAppStore(
     (s) => botsShown && s.collapsedGroups.has(PROJECTS_SECTION_GROUP_KEY)
@@ -240,6 +245,7 @@ function Sidebar({
         activityTooltipTarget={setAgentBadgeTooltipTarget}
         onWorkspaceBoardMenuOpenChange={setWorkspaceBoardMenuOpen}
         activityOptionsTarget={setAgentOptionsTarget}
+        sessionOptionsTarget={setSessionOptionsTarget}
         collapsible={botsShown}
         projectsCollapseTarget={setProjectsCollapseTarget}
       />
@@ -265,7 +271,16 @@ function Sidebar({
           />
         </ActivityThreadCollapseContext.Provider>
       </React.Suspense>
-      {sidebarBody !== 'agents' && (
+      <React.Suspense
+        fallback={sidebarBody === 'sessions' ? <div className="min-h-0 flex-1" /> : null}
+      >
+        <SidebarSessionsBody
+          active={sidebarBody === 'sessions'}
+          optionsTarget={sessionOptionsTarget}
+          scrollTopRef={sessionsScrollTopRef}
+        />
+      </React.Suspense>
+      {sidebarBody === 'workspaces' && (
         <>
           {projectsCollapsed ? null : (
             <>

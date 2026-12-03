@@ -4,7 +4,7 @@ import { decodeRailListState, selectRailListState } from './app-rail-list-state'
 
 function state(
   activeView: 'terminal' | 'automations',
-  sidebarBody: 'agents' | 'workspaces',
+  sidebarBody: 'agents' | 'sessions' | 'workspaces',
   settings: { experimentalAppRail?: boolean; experimentalActivityCenter?: boolean } = {}
 ): Parameters<typeof selectRailListState>[0] {
   return {
@@ -20,24 +20,65 @@ function state(
 }
 
 describe('selectRailListState', () => {
-  it('marks Workspaces or Activity current only on the terminal view', () => {
+  it('marks Workspaces, Sessions, or Activity current only on the terminal view', () => {
     expect(decodeRailListState(selectRailListState(state('terminal', 'agents')))).toEqual({
       workspacesActive: false,
+      sessionsActive: false,
       activityActive: true,
       listShowsWorkspaces: false,
+      listShowsSessions: false,
+      listShowsActivity: true,
       activityInbox: true
     })
     expect(
       decodeRailListState(selectRailListState(state('automations', 'agents'))).activityActive
     ).toBe(false)
+
+    expect(decodeRailListState(selectRailListState(state('terminal', 'sessions')))).toEqual({
+      workspacesActive: false,
+      sessionsActive: true,
+      activityActive: false,
+      listShowsWorkspaces: false,
+      listShowsSessions: true,
+      listShowsActivity: false,
+      activityInbox: true
+    })
+    expect(
+      decodeRailListState(selectRailListState(state('automations', 'sessions')))
+    ).toMatchObject({
+      workspacesActive: false,
+      sessionsActive: false,
+      activityActive: false,
+      listShowsWorkspaces: false,
+      listShowsSessions: true,
+      listShowsActivity: false
+    })
   })
 
   it('marks Workspaces current when the list shows workspaces', () => {
     expect(decodeRailListState(selectRailListState(state('terminal', 'workspaces')))).toEqual({
       workspacesActive: true,
+      sessionsActive: false,
       activityActive: false,
       listShowsWorkspaces: true,
+      listShowsSessions: false,
+      listShowsActivity: false,
       activityInbox: true
+    })
+  })
+
+  it('keeps Sessions active independently of experimental Activity Center', () => {
+    const centerOff = decodeRailListState(
+      selectRailListState(state('terminal', 'sessions', { experimentalActivityCenter: false }))
+    )
+    expect(centerOff).toEqual({
+      workspacesActive: false,
+      sessionsActive: true,
+      activityActive: false,
+      listShowsWorkspaces: false,
+      listShowsSessions: true,
+      listShowsActivity: false,
+      activityInbox: false
     })
   })
 
@@ -48,6 +89,7 @@ describe('selectRailListState', () => {
     expect(centerOff.activityInbox).toBe(false)
     expect(centerOff.activityActive).toBe(false)
     expect(centerOff.workspacesActive).toBe(false)
+    expect(centerOff.sessionsActive).toBe(false)
 
     const railOff = decodeRailListState(
       selectRailListState(state('terminal', 'agents', { experimentalAppRail: false }))

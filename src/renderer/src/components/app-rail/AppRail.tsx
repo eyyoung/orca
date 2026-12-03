@@ -1,5 +1,14 @@
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Blocks, BookOpen, CalendarClock, Files, Layers, List, Smartphone } from 'lucide-react'
+import {
+  Blocks,
+  BookOpen,
+  CalendarClock,
+  Files,
+  Layers,
+  List,
+  MessagesSquare,
+  Smartphone
+} from 'lucide-react'
 import { useAppStore } from '@/store/index'
 import { useTranslate } from '@/i18n/use-translate'
 import { useHelpMenuController } from '@/components/sidebar/chrome/help-menu-controller'
@@ -45,8 +54,15 @@ export function AppRail({
   style?: React.CSSProperties
 }): React.JSX.Element {
   const t = useTranslate()
-  const { workspacesActive, activityActive, listShowsWorkspaces, activityInbox } =
-    decodeRailListState(useAppStore(selectRailListState))
+  const {
+    workspacesActive,
+    sessionsActive,
+    activityActive,
+    listShowsWorkspaces,
+    listShowsSessions,
+    listShowsActivity,
+    activityInbox
+  } = decodeRailListState(useAppStore(selectRailListState))
   const settingsActive = useAppStore((s) => s.activeView === 'settings')
   const shownDestinationsKey = useAppStore(selectShownRailDestinationsKey)
   const currentDestination = useAppStore(selectCurrentRailDestination)
@@ -95,10 +111,11 @@ export function AppRail({
   )
   // Hidden destinations are left out before partitioning; hidden is never folded.
   const shownDestinations = shownRailDestinationsFromKey(shownDestinationsKey)
-  // Activity (when Activity Center is on) is fixed under Workspaces and never folds, so it takes one slot before partitioning.
+  // Sessions is always fixed under Workspaces (and Activity too when Activity Center is on); neither folds.
+  const extraFixedSlots = 1 + (activityInbox ? 1 : 0)
   const partition = partitionAppRail(
     shownDestinations.length,
-    activityInbox ? Math.max(0, capacity - 1) : capacity
+    Math.max(0, capacity - extraFixedSlots)
   )
   const railDestinations = shownDestinations.slice(0, partition.shownDestinations)
   const foldedDestinations = shownDestinations.slice(partition.shownDestinations)
@@ -106,6 +123,7 @@ export function AppRail({
 
   const renderedItems: AppRailItemId[] = [
     'workspaces',
+    'sessions',
     ...(activityInbox ? (['activity'] as const) : []),
     ...railDestinations,
     partition.more ? 'more' : 'customize',
@@ -115,15 +133,17 @@ export function AppRail({
     currentDestination && shownDestinations.includes(currentDestination) ? currentDestination : null
   const activeItem: AppRailItemId | null = workspacesActive
     ? 'workspaces'
-    : activityActive
-      ? 'activity'
-      : shownCurrentDestination
-        ? railDestinations.includes(shownCurrentDestination)
-          ? shownCurrentDestination
-          : 'more'
-        : settingsActive
-          ? 'account'
-          : null
+    : sessionsActive
+      ? 'sessions'
+      : activityActive
+        ? 'activity'
+        : shownCurrentDestination
+          ? railDestinations.includes(shownCurrentDestination)
+            ? shownCurrentDestination
+            : 'more'
+          : settingsActive
+            ? 'account'
+            : null
   const [lastFocusedItem, setLastFocusedItem] = useState<AppRailItemId | null>(null)
   const tabStopItem =
     lastFocusedItem && renderedItems.includes(lastFocusedItem)
@@ -192,6 +212,7 @@ export function AppRail({
   // The toolbar inside the landmark gets its own name so screen readers don't hear "App navigation" twice.
   const toolsLabel = t('appRail.toolsLabel', 'App tools')
   const workspacesLabel = t('appRail.workspaces', 'Workspaces')
+  const sessionsLabel = t('appRail.sessions', 'Sessions')
   // The list rows' labels and icons, so the rail reads the same.
   const destinationLabel = (id: AppRailDestinationId): string => {
     switch (id) {
@@ -320,12 +341,32 @@ export function AppRail({
               }
             />
           </RailItem>
+          <RailItem tooltip={sessionsLabel}>
+            <AppRailButton
+              itemId="sessions"
+              icon={
+                <MessagesSquare
+                  size={APP_RAIL_ICON_SIZE}
+                  strokeWidth={APP_RAIL_ICON_STROKE_WIDTH}
+                  aria-hidden
+                />
+              }
+              label={sessionsLabel}
+              active={sessionsActive}
+              aria-expanded={listShowsSessions ? listVisible : undefined}
+              aria-controls={
+                listShowsSessions && listRegionPresent ? WORKSPACE_LIST_REGION_ID : undefined
+              }
+              tabStop={tabStopItem === 'sessions'}
+              onClick={() => navigateFromRail(() => activateListRailItem(useAppStore, 'sessions'))}
+            />
+          </RailItem>
           {activityInbox ? (
             <ActivityRailButton
               active={activityActive}
-              expanded={listShowsWorkspaces ? undefined : listVisible}
+              expanded={listShowsActivity ? listVisible : undefined}
               controls={
-                !listShowsWorkspaces && listRegionPresent ? WORKSPACE_LIST_REGION_ID : undefined
+                listShowsActivity && listRegionPresent ? WORKSPACE_LIST_REGION_ID : undefined
               }
               tabStop={tabStopItem === 'activity'}
               onClick={() => navigateFromRail(() => activateListRailItem(useAppStore, 'activity'))}

@@ -32,7 +32,6 @@ export type GlobalSessionBuildContext = {
   generatedTitlesEnabled: boolean
   repoMap: ReadonlyMap<string, Repo>
   worktreeMap: ReadonlyMap<string, Worktree>
-  ptyIdsByTabId: Record<string, string[]>
   tabHostIndex: ActivityTabHostIndex
 }
 
@@ -76,7 +75,10 @@ export function buildGlobalSessionItem(
     repoMap: ctx.repoMap,
     worktreeMap: ctx.worktreeMap
   })
-  const hasLivePty = input.kind === 'terminal' && tabHasLivePty(ctx.ptyIdsByTabId, input.tab.id)
+  const hasLivePty =
+    input.kind === 'terminal' &&
+    buildArgs.ptyIdsByTabId !== undefined &&
+    tabHasLivePty(buildArgs.ptyIdsByTabId, input.tab.id)
   const { status, liveState } = resolveSessionStatus({
     entry,
     migrationUnsupportedPtyId: input.migrationUnsupportedPtyId,

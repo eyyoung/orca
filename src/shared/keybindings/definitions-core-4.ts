@@ -217,5 +217,44 @@ export const KEYBINDING_DEFINITION_CORE_4: readonly KeybindingDefinition[] = [
     conflictGroups: ['global', 'tabs', 'botItem'],
     searchKeywords: ['shortcut', 'bot', 'item', 'items', 'next', 'down'],
     defaultBindings: platformBindings(['Mod+Alt+ArrowDown'])
+  },
+  {
+    id: 'session.toggleComplete',
+    title: 'Mark Session Done / Active',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: [
+      'shortcut',
+      'global',
+      'session',
+      'sessions',
+      'complete',
+      'completed',
+      'done',
+      'archive',
+      'reopen',
+      'active',
+      'toggle'
+    ],
+    defaultBindings: platformBindings(['Mod+Shift+K']),
+    allowInTerminal: true,
+    runsInChatPrompt: true
+  },
+  {
+    id: 'sidebar.sessions.toggle',
+    title: 'Toggle Sessions View',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: [
+      'shortcut',
+      'global',
+      'sidebar',
+      'sessions',
+      'workspaces',
+      'view',
+      'toggle',
+      'switch'
+    ],
+    defaultBindings: platformBindings([])
   }
 ]

@@ -3375,6 +3375,16 @@
       "completion": {
         "markedCount_one": "Marked {{count}} session as done",
         "markedCount_other": "Marked {{count}} sessions as done"
+      },
+      "contextMenu": {
+        "markManyDone_one": "Mark {{count}} Session Done",
+        "markManyDone_other": "Mark {{count}} Sessions Done",
+        "markManyRead_one": "Mark {{count}} Session Read",
+        "markManyRead_other": "Mark {{count}} Sessions Read",
+        "markManyUnread_one": "Mark {{count}} Session Unread",
+        "markManyUnread_other": "Mark {{count}} Sessions Unread",
+        "moveManyToActive_one": "Move {{count}} Session to Active",
+        "moveManyToActive_other": "Move {{count}} Sessions to Active"
       }
     },
     "settings": {
@@ -3493,7 +3503,9 @@
   "dashboard": {
     "sidebar": {
       "closeActivity": "Turn off activity view",
-      "openActivity": "View activity"
+      "closeSessions": "Turn off sessions view",
+      "openActivity": "View activity",
+      "openSessions": "View sessions"
     }
   },
   "dashboardPopout": {

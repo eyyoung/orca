@@ -39,7 +39,6 @@ export {
 const EMPTY_CHAT_NAMES: StructuredChatTabNames = new Map()
 const EMPTY_REPO_MAP: ReadonlyMap<string, Repo> = new Map()
 const EMPTY_WORKTREE_MAP: ReadonlyMap<string, Worktree> = new Map()
-const EMPTY_PTY_IDS: Record<string, string[]> = {}
 
 export function buildGlobalSessions(args: BuildGlobalSessionsArgs): GlobalSessionsProjection {
   const showChildAgents = args.showChildAgents === true
@@ -54,7 +53,6 @@ export function buildGlobalSessions(args: BuildGlobalSessionsArgs): GlobalSessio
       args.repoMap ??
       (args.repos ? new Map(args.repos.map((repo) => [repo.id, repo])) : EMPTY_REPO_MAP),
     worktreeMap: args.worktreeMap ?? EMPTY_WORKTREE_MAP,
-    ptyIdsByTabId: args.ptyIdsByTabId ?? EMPTY_PTY_IDS,
     tabHostIndex: buildActivityTabHostIndex(args.unifiedTabsByWorktree)
   }
 

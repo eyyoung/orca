@@ -6,6 +6,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { formatOptionalPrimaryShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
 import { useTranslate } from '@/i18n/use-translate'
 import { openWorkspaceCreationComposerWithTourHandoff } from '../../contextual-tours/workspace-creation-tour-handoff'
+import { openNewSessionComposer } from '../../sessions/actions/session-navigation-actions'
 import type { AddRepoDialogEntryRequest } from '../project-admission/dialog/add-repo-dialog-types'
 import { AddProjectMenu } from '../project-admission/menu/AddProjectMenu'
 import SidebarWorkspaceOptionsMenu from '../worktree-list/controls/SidebarWorkspaceOptionsMenu'
@@ -90,17 +91,47 @@ function NewWorkspaceButton({
   )
 }
 
+function NewSessionButton(): React.JSX.Element {
+  const t = useTranslate()
+  const label = t('components.sessions.header.newSession', 'New session')
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          type="button"
+          className="text-muted-foreground"
+          aria-label={label}
+          data-sidebar-sessions-new=""
+          onClick={openNewSessionComposer}
+        >
+          <Plus className="size-3.5" strokeWidth={2.25} />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" sideOffset={6}>
+        {label}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
 export function SidebarHeaderActions({
   onWorkspaceBoardMenuOpenChange,
   agentsViewActive = false,
+  sessionsViewActive = false,
   inboxShowing = false,
-  activityOptionsTarget
+  activityOptionsTarget,
+  sessionOptionsTarget
 }: {
   onWorkspaceBoardMenuOpenChange: (open: boolean) => void
   agentsViewActive?: boolean
+  sessionsViewActive?: boolean
   /** Rail on with Activity open: the header is Activity's alone, so the project controls leave. */
   inboxShowing?: boolean
   activityOptionsTarget?: React.Ref<HTMLDivElement>
+  sessionOptionsTarget?: React.Ref<HTMLDivElement>
 }): React.JSX.Element {
   const openMenusRef = useRef({ options: false, addProject: false })
   const updateMenuOpen = useCallback(
@@ -112,6 +143,15 @@ export function SidebarHeaderActions({
     },
     [onWorkspaceBoardMenuOpenChange]
   )
+
+  if (sessionsViewActive) {
+    return (
+      <div className="flex shrink-0 items-center gap-1" data-sidebar-header-actions="">
+        <div ref={sessionOptionsTarget} className="flex size-6 shrink-0 items-center" />
+        <NewSessionButton />
+      </div>
+    )
+  }
 
   return (
     <div className="flex shrink-0 items-center gap-1" data-sidebar-header-actions="">

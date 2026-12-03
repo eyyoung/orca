@@ -82,11 +82,18 @@ export function isWorkspacesRailItemActive(
   return state.activeView === 'terminal' && (state.sidebarBody ?? 'workspaces') === 'workspaces'
 }
 
-/** The list column's two rail items: Workspaces shows the workspace list, Activity the inbox. */
-export type ListRailItemId = 'workspaces' | 'activity'
+/** The list column's rail items: Workspaces shows workspaces, Sessions shows all sessions, Activity the inbox. */
+export type ListRailItemId = 'workspaces' | 'sessions' | 'activity'
 
 function listRailItemBody(item: ListRailItemId): UISlice['sidebarBody'] {
-  return item === 'activity' ? 'agents' : 'workspaces'
+  switch (item) {
+    case 'activity':
+      return 'agents'
+    case 'sessions':
+      return 'sessions'
+    case 'workspaces':
+      return 'workspaces'
+  }
 }
 
 export function isListRailItemActive(

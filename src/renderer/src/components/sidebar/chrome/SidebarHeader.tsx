@@ -8,8 +8,10 @@ import { PROJECTS_SECTION_GROUP_KEY } from '../../../../../shared/sidebar-list/s
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverAnchor } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { Bell } from 'lucide-react'
+import { Bell, MessagesSquare } from 'lucide-react'
 import { cn } from '@/lib/class-names'
+import { selectAppRailVisible } from '@/components/app-rail/app-rail-layout'
+import { formatOptionalPrimaryShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
 
@@ -29,6 +31,7 @@ type SidebarHeaderProps = {
   activityTooltipTarget?: React.Ref<HTMLSpanElement>
   onWorkspaceBoardMenuOpenChange: (open: boolean) => void
   activityOptionsTarget?: React.Ref<HTMLDivElement>
+  sessionOptionsTarget?: React.Ref<HTMLDivElement>
   /** Only with Bots present, so the sidebar never folds down to nothing. */
   collapsible?: boolean
   projectsCollapseTarget?: React.Ref<HTMLDivElement>
@@ -40,6 +43,7 @@ const SidebarHeader = React.memo(function SidebarHeader({
   activityTooltipTarget,
   onWorkspaceBoardMenuOpenChange,
   activityOptionsTarget,
+  sessionOptionsTarget,
   collapsible = false,
   projectsCollapseTarget
 }: SidebarHeaderProps) {
@@ -47,10 +51,14 @@ const SidebarHeader = React.memo(function SidebarHeader({
   // Subscribe this memoized header to locale changes before using translate().
   useTranslation()
   const sidebarBody = useAppStore((s) => s.sidebarBody ?? 'workspaces')
+  const preferredSidebarBody = useAppStore((s) => s.preferredSidebarBody ?? 'workspaces')
+  const appRailVisible = useAppStore(selectAppRailVisible)
+  const keybindings = useAppStore((s) => s.keybindings)
   const groupBy = useAppStore((s) => s.groupBy)
   const setSidebarBody = useAppStore((s) => s.setSidebarBody)
   const updateSettings = useAppStore((s) => s.updateSettings)
   const agentsViewActive = sidebarBody === 'agents'
+  const sessionsViewActive = sidebarBody === 'sessions'
   const activityBadgeId = useId()
   const agentsSidebarIntroShown = useAppStore((s) => s.settings?.agentsSidebarIntroShown === true)
   const migratedFromExperimental = useAppStore(
@@ -69,14 +77,24 @@ const SidebarHeader = React.memo(function SidebarHeader({
   )
   const toggleCollapsedGroup = useAppStore((s) => s.toggleCollapsedGroup)
   const inboxShowing = activityInbox && agentsViewActive
-  const sidebarTitle = inboxShowing
-    ? t('appRail.activity', 'Activity')
-    : groupBy === 'repo'
-      ? t('dashboard.sidebar.projects', 'Projects')
-      : t('dashboard.sidebar.workspaces', 'Workspaces')
+  const sidebarTitle = sessionsViewActive
+    ? t('sidebar.sessions.title', 'Sessions')
+    : inboxShowing
+      ? t('appRail.activity', 'Activity')
+      : groupBy === 'repo'
+        ? t('dashboard.sidebar.projects', 'Projects')
+        : t('dashboard.sidebar.workspaces', 'Workspaces')
   const activityLabel = t(
     agentsViewActive ? 'dashboard.sidebar.closeActivity' : 'dashboard.sidebar.openActivity',
     agentsViewActive ? 'Turn off activity view' : 'View activity'
+  )
+  const sessionsLabel = t(
+    sessionsViewActive ? 'dashboard.sidebar.closeSessions' : 'dashboard.sidebar.openSessions',
+    sessionsViewActive ? 'Turn off sessions view' : 'View sessions'
+  )
+  const sessionsShortcutLabel = formatOptionalPrimaryShortcutLabel(
+    'sidebar.sessions.toggle',
+    keybindings
   )
 
   const fold = collapsible
@@ -94,20 +112,62 @@ const SidebarHeader = React.memo(function SidebarHeader({
   return (
     <SidebarSectionHeader
       title={sidebarTitle}
-      sectionId={inboxShowing ? 'activity' : groupBy === 'repo' ? 'projects' : 'workspaces'}
+      sectionId={
+        sessionsViewActive
+          ? 'sessions'
+          : inboxShowing
+            ? 'activity'
+            : groupBy === 'repo'
+              ? 'projects'
+              : 'workspaces'
+      }
       reorderable={collapsible}
       fold={fold}
-      tourTarget={groupBy === 'repo' && !inboxShowing ? 'projects-collapse-all' : undefined}
+      tourTarget={
+        groupBy === 'repo' && !inboxShowing && !sessionsViewActive
+          ? 'projects-collapse-all'
+          : undefined
+      }
       // WorktreeList portals the collapse-all toggle here; it owns the rendered project rows.
       titleAccessory={
-        <div
-          ref={projectsCollapseTarget}
-          className="relative flex shrink-0 items-center empty:hidden"
-        />
+        sessionsViewActive ? null : (
+          <div
+            ref={projectsCollapseTarget}
+            className="relative flex shrink-0 items-center empty:hidden"
+          />
+        )
       }
 
       actions={
         <>
+          {appRailVisible ? null : (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost-muted"
+                  size="icon-xs"
+                  data-sidebar-sessions-toggle=""
+                  className={cn(
+                    'relative',
+                    sessionsViewActive &&
+                      'bg-foreground/10 text-foreground hover:bg-foreground/15 dark:hover:bg-foreground/15'
+                  )}
+                  aria-label={sessionsLabel}
+                  aria-pressed={sessionsViewActive}
+                  onClick={() => setSidebarBody?.(sessionsViewActive ? 'workspaces' : 'sessions')}
+                >
+                  <MessagesSquare className="size-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" sideOffset={6}>
+                {sessionsLabel}
+                {sessionsShortcutLabel ? (
+                  <span className="ml-1.5 text-background/60">{sessionsShortcutLabel}</span>
+                ) : null}
+              </TooltipContent>
+            </Tooltip>
+          )}
           {activityInbox ? null : (
             <Popover
               open={introOpen}
@@ -133,7 +193,9 @@ const SidebarHeader = React.memo(function SidebarHeader({
                         aria-label={activityLabel}
                         aria-pressed={agentsViewActive}
                         aria-describedby={activityBadgeId}
-                        onClick={() => setSidebarBody?.(agentsViewActive ? 'workspaces' : 'agents')}
+                        onClick={() =>
+                          setSidebarBody?.(agentsViewActive ? preferredSidebarBody : 'agents')
+                        }
                       >
                         <Bell className="size-3.5" />
                         <span
@@ -164,8 +226,10 @@ const SidebarHeader = React.memo(function SidebarHeader({
           <SidebarHeaderActions
             onWorkspaceBoardMenuOpenChange={onWorkspaceBoardMenuOpenChange}
             agentsViewActive={agentsViewActive}
+            sessionsViewActive={sessionsViewActive}
             inboxShowing={inboxShowing}
             activityOptionsTarget={activityOptionsTarget}
+            sessionOptionsTarget={sessionOptionsTarget}
           />
         </>
       }

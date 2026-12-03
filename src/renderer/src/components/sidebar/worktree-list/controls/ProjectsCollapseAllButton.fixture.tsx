@@ -23,7 +23,7 @@ function AnnouncedProjects() {
   return (
     <div className="h-80 w-80 bg-worktree-sidebar">
       <SidebarHeader onWorkspaceBoardMenuOpenChange={() => {}} projectsCollapseTarget={setTarget} />
-      {target && sidebarBody !== 'agents' ? createPortal(<CollapseControl />, target) : null}
+      {target && sidebarBody === 'workspaces' ? createPortal(<CollapseControl />, target) : null}
       <Button
         variant="ghost"
         className="w-full justify-start"

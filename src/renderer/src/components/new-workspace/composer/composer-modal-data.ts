@@ -34,6 +34,9 @@ export type ComposerModalData = {
   initialParentWorktreeId?: string
   initialWorkspaceStatus?: WorkspaceStatus
   enableIssueAutomation?: boolean
+  /** Creation mode: default workspace flow or Phase 3 quick session flow. */
+  mode?: 'workspace' | 'session'
+  initialUseWorktree?: boolean
   /** Creation-surface telemetry; each opener supplies it, otherwise use unknown. */
   telemetrySource?: WorkspaceCreateTelemetrySource
   contextualTourSource?: string

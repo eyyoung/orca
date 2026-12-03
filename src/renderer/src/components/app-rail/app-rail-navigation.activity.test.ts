@@ -37,3 +37,30 @@ it('switches from Activity back to Workspaces without collapsing', () => {
   expect(state.sidebarBody).toBe('workspaces')
   expect(state.sidebarOpen).toBe(true)
 })
+
+it('opens Sessions from a rail page, collapses on re-click, and switches cleanly to Workspaces', () => {
+  useAppStore.getState().openAutomationsPage()
+  useAppStore.getState().setSidebarOpen(false)
+  activateListRailItem(useAppStore, 'sessions')
+  expect(useAppStore.getState()).toMatchObject({
+    activeView: 'terminal',
+    sidebarBody: 'sessions',
+    sidebarOpen: true
+  })
+  expect(isListRailItemActive(useAppStore.getState(), 'sessions')).toBe(true)
+  expect(isListRailItemActive(useAppStore.getState(), 'workspaces')).toBe(false)
+
+  // Re-clicking active Sessions collapses the list while keeping Sessions selected.
+  activateListRailItem(useAppStore, 'sessions')
+  expect(useAppStore.getState()).toMatchObject({
+    sidebarBody: 'sessions',
+    sidebarOpen: false
+  })
+
+  // Switching to Workspaces expands the list without collapsing it.
+  activateListRailItem(useAppStore, 'workspaces')
+  expect(useAppStore.getState()).toMatchObject({
+    sidebarBody: 'workspaces',
+    sidebarOpen: true
+  })
+})
