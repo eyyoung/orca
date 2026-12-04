@@ -265,10 +265,7 @@ export function buildGlobalSessions(args: BuildGlobalSessionsArgs): GlobalSessio
         session.isChildAgent &&
         !session.needsAttention &&
         session.paneKey !== selectedPaneKey) ||
-      (!showBotSessions &&
-        session.isBotSession &&
-        !session.needsAttention &&
-        session.paneKey !== selectedPaneKey) ||
+      (!showBotSessions && session.isBotSession) ||
       searchTokens === null ||
       !matchesSessionSearchQuery(session, searchTokens)
     ) {

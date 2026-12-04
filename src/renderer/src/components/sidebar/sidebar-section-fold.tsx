@@ -6,7 +6,7 @@ import { readPrefersReducedMotion } from '@/hooks/theme/usePrefersReducedMotion'
 import './sidebar-section-fold.css'
 
 const WORKSPACES_HEADER_SELECTOR =
-  '[data-sidebar-section-header="projects"], [data-sidebar-section-header="workspaces"]'
+  '[data-sidebar-section-header="projects"], [data-sidebar-section-header="workspaces"], [data-sidebar-section-header="sessions"]'
 const WORKSPACES_SHIFT = '--sidebar-fold-workspaces-shift'
 const activeFolds = new WeakMap<HTMLElement, ViewTransition>()
 

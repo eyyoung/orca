@@ -205,15 +205,15 @@ function Sidebar({
   const drawerCoversSeam =
     workspaceBoardRenderedOpen || (showAgentDashboard && agentDashboardDrawerOpen)
 
-  useWorkspaceRevealBodyRedirect(sidebarOpen && sidebarBody !== 'workspaces')
+  const botsShown = (sidebarBody === 'workspaces' || sidebarBody === 'sessions') && botsEnabled
+  useWorkspaceRevealBodyRedirect(sidebarOpen && sidebarBody !== 'workspaces', botsShown)
   const projectsFirst = useAppStore((s) => s.sidebarProjectsFirst)
   const setProjectsFirst = useAppStore((s) => s.setSidebarProjectsFirst)
   const sidebarSectionDragSensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } })
   )
-  const botsShown = sidebarBody === 'workspaces' && botsEnabled
-  // Projects folds only when Bots is shown, so turning bots off always brings the list back.
+  // Projects/Sessions folds only when Bots is shown, so turning bots off always brings the list back.
   const projectsCollapsed = useAppStore(
     (s) => botsShown && s.collapsedGroups.has(PROJECTS_SECTION_GROUP_KEY)
   )
@@ -271,15 +271,17 @@ function Sidebar({
           />
         </ActivityThreadCollapseContext.Provider>
       </React.Suspense>
-      <React.Suspense
-        fallback={sidebarBody === 'sessions' ? <div className="min-h-0 flex-1" /> : null}
-      >
-        <SidebarSessionsBody
-          active={sidebarBody === 'sessions'}
-          optionsTarget={sessionOptionsTarget}
-          scrollTopRef={sessionsScrollTopRef}
-        />
-      </React.Suspense>
+      {sidebarBody === 'sessions' && (
+        <SidebarProjectsListSlot botsShown={botsShown} collapsed={projectsCollapsed}>
+          <React.Suspense fallback={<div className="min-h-0 flex-1" />}>
+            <SidebarSessionsBody
+              active
+              optionsTarget={sessionOptionsTarget}
+              scrollTopRef={sessionsScrollTopRef}
+            />
+          </React.Suspense>
+        </SidebarProjectsListSlot>
+      )}
       {sidebarBody === 'workspaces' && (
         <>
           {projectsCollapsed ? null : (

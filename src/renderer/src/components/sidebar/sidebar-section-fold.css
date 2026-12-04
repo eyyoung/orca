@@ -12,7 +12,11 @@
 }
 
 [data-sidebar-content-viewport]:active-view-transition-type(sidebar-fold)
-  :is([data-sidebar-section-header='projects'], [data-sidebar-section-header='workspaces']) {
+  :is(
+    [data-sidebar-section-header='projects'],
+    [data-sidebar-section-header='workspaces'],
+    [data-sidebar-section-header='sessions']
+  ) {
   view-transition-name: sidebar-fold-workspaces-header;
 }
 

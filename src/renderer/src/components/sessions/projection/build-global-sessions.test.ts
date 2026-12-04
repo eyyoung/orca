@@ -263,10 +263,11 @@ describe('buildGlobalSessions aggregation invariants', () => {
     ])
   })
 
-  it('filters child worker and bot sessions by default except when needing attention or toggled on', () => {
+  it('filters child workers by default (except attention) and hides bot sessions regardless of focus or attention until toggled on', () => {
     const workerWorkingKey = chatPaneKey('worker-working')
     const workerWaitingKey = chatPaneKey('worker-waiting')
     const botChatKey = chatPaneKey('bot-chat')
+    const botWaitingKey = chatPaneKey('bot-waiting')
     const botWorktree: Worktree = { ...WORKTREE, id: 'bot-wt', displayName: 'Bot Home' }
     const bot: Bot = BotSchema.parse({
       id: 'bot-1',
@@ -287,7 +288,10 @@ describe('buildGlobalSessions aggregation invariants', () => {
     const input = baseArgs({
       unifiedTabsByWorktree: {
         [WORKTREE.id]: [makeChatTab('worker-working'), makeChatTab('worker-waiting')],
-        [botWorktree.id]: [makeChatTab('bot-chat', { worktreeId: botWorktree.id })]
+        [botWorktree.id]: [
+          makeChatTab('bot-chat', { worktreeId: botWorktree.id }),
+          makeChatTab('bot-waiting', { worktreeId: botWorktree.id })
+        ]
       },
       worktreeMap: new Map([
         [WORKTREE.id, WORKTREE],
@@ -312,7 +316,8 @@ describe('buildGlobalSessions aggregation invariants', () => {
             orchestration: { taskId: 't2', dispatchId: 'd2' }
           })
         ],
-        [botChatKey, makeEntry(botChatKey, { state: 'done', stateStartedAt: 4_000 })]
+        [botChatKey, makeEntry(botChatKey, { state: 'done', stateStartedAt: 4_000 })],
+        [botWaitingKey, makeEntry(botWaitingKey, { state: 'waiting', stateStartedAt: 3_500 })]
       ]),
       resolveBotForWorkspace: (wt) => (wt.id === botWorktree.id ? bot : null)
     })
@@ -320,13 +325,38 @@ describe('buildGlobalSessions aggregation invariants', () => {
     const hiddenByDefault = buildGlobalSessions(input)
     expect(hiddenByDefault.activeSessions.map((s) => s.paneKey)).toEqual([workerWaitingKey])
 
-    const allShown = buildGlobalSessions({
+    // Focusing a bot session while showBotSessions is false must not flash it into Sessions.
+    const focusedBotWhileHidden = buildGlobalSessions({
+      ...input,
+      showBotSessions: false,
+      selectedPaneKey: botChatKey
+    })
+    expect(focusedBotWhileHidden.activeSessions.map((s) => s.paneKey)).toEqual([workerWaitingKey])
+    expect(focusedBotWhileHidden.completedSessions).toEqual([])
+
+    // Enabling showBotSessions keeps bot sessions visible whether focused or unfocused.
+    const focusedBotWhileShown = buildGlobalSessions({
       ...input,
       showChildAgents: true,
-      showBotSessions: true
+      showBotSessions: true,
+      selectedPaneKey: botChatKey
     })
-    expect(allShown.activeSessions.map((s) => s.paneKey)).toEqual([
+    expect(focusedBotWhileShown.activeSessions.map((s) => s.paneKey)).toEqual([
       botChatKey,
+      botWaitingKey,
+      workerWorkingKey,
+      workerWaitingKey
+    ])
+
+    const unfocusedBotWhileShown = buildGlobalSessions({
+      ...input,
+      showChildAgents: true,
+      showBotSessions: true,
+      selectedPaneKey: workerWorkingKey
+    })
+    expect(unfocusedBotWhileShown.activeSessions.map((s) => s.paneKey)).toEqual([
+      botChatKey,
+      botWaitingKey,
       workerWorkingKey,
       workerWaitingKey
     ])

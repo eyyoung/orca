@@ -116,10 +116,11 @@ export function setBotSidebarSearchHasQuery(hasQuery: boolean): void {
  */
 export function canRevealBotSidebarEntry(entry: RevealableEntry): boolean {
   const state = useAppStore.getState()
+  const sidebarBody = state.sidebarBody ?? 'workspaces'
   return (
     state.sidebarOpen &&
     !state.collapsedGroups.has(BOTS_GROUP_KEY) &&
-    (state.sidebarBody ?? 'workspaces') === 'workspaces' &&
+    (sidebarBody === 'workspaces' || sidebarBody === 'sessions') &&
     readBotsEnabled() &&
     !(entry.kind === 'bot' && entry.paused && state.botSidebarView.hidePausedBots) &&
     botSidebarHostShown(entry.hostId, state.botsVisibleHostIds) &&

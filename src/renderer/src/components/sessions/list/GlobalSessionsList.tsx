@@ -15,6 +15,7 @@ import { useShortcutKeyDetails } from '@/lib/keyboard/useShortcutLabel'
 import { useAppStore } from '@/store/index'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { getHostDisplayLabelOverrides } from '../../../../../shared/execution-host/host-setting-overrides'
+import { PROJECTS_SECTION_GROUP_KEY } from '../../../../../shared/sidebar-list/sections/group-keys'
 import { getFocusedGlobalSessionPaneKey } from '../actions/focused-session-target'
 import { toggleSessionCompleted } from '../actions/session-completion-actions'
 import {
@@ -279,6 +280,10 @@ export default function GlobalSessionsList({
     if (!visible) {
       setQuery('')
       return
+    }
+    const store = useAppStore.getState()
+    if (store.collapsedGroups.has(PROJECTS_SECTION_GROUP_KEY)) {
+      store.toggleCollapsedGroup(PROJECTS_SECTION_GROUP_KEY)
     }
     requestAnimationFrame(() => searchInputRef.current?.focus())
   }, [])
