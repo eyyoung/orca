@@ -10,7 +10,6 @@ import type { AiVaultResumeStartup } from '../../../../../../shared/ai-vault/res
 import { cn } from '@/lib/class-names'
 import { VaultGroupHeader } from '../panel/AiVaultPanelControls'
 import { VaultSessionRow } from './AiVaultSessionRow'
-import type { AiVaultSessionGroup } from '../../../../../../shared/ai-vault/session-display/ai-vault-session-filters'
 import type { AiVaultOriginalPaneTarget } from '../session-actions/ai-vault-original-pane'
 import {
   aiVaultSessionResumeLabel,
@@ -37,10 +36,10 @@ import {
   hasAiVaultSearchHitPath
 } from '../search/ai-vault-search-session'
 import { useTranslate } from '@/i18n/use-translate'
+import type { AiVaultSessionRowContextResolver } from './ai-vault-session-row-context'
+import type { AiVaultListRow } from './ai-vault-virtual-rows'
 
-export type AiVaultListRow =
-  | { type: 'group'; group: AiVaultSessionGroup }
-  | { type: 'session'; groupKey: string; session: AiVaultSession }
+export type { AiVaultListRow } from './ai-vault-virtual-rows'
 
 type AiVaultVirtualRowProps = {
   row: AiVaultListRow | undefined
@@ -56,6 +55,7 @@ type AiVaultVirtualRowProps = {
   isStructuredSessionOpen: (session: AiVaultSession) => boolean
   getSessionLiveState: (session: AiVaultSession) => AgentDotState | null
   getWorktreeInfo: (session: AiVaultSession) => AiVaultSessionWorktreeInfo | null
+  getSessionRowContext?: AiVaultSessionRowContextResolver
   getSessionResumeState: (session: AiVaultSession) => AiVaultSessionResumeState
   getSessionResumeActions: (session: AiVaultSession) => AiVaultSessionResumeActions
   getSessionResumeInChat: (session: AiVaultSession) => AiVaultResumeInChatEligibility
@@ -106,6 +106,7 @@ export const AiVaultVirtualRow = memo(function AiVaultVirtualRow({
   isStructuredSessionOpen,
   getSessionLiveState,
   getWorktreeInfo,
+  getSessionRowContext,
   getSessionResumeState,
   getSessionResumeActions,
   getSessionResumeInChat,
@@ -139,6 +140,8 @@ export const AiVaultVirtualRow = memo(function AiVaultVirtualRow({
   const originalPaneTarget = row.type === 'session' ? getOriginalPaneTarget(row.session) : null
   const structuredSessionOpen = row.type === 'session' && isStructuredSessionOpen(row.session)
   const worktreeInfo = row.type === 'session' ? getWorktreeInfo(row.session) : null
+  const rowContextDisplay =
+    row.type === 'session' ? getSessionRowContext?.(row.session, worktreeInfo) : undefined
   // Do not offer Jump for a session already in the on-screen workspace.
   const showJumpToWorktree = !isAiVaultSessionInCurrentWorktree(worktreeInfo)
   const worktreeJumpId =
@@ -236,6 +239,7 @@ export const AiVaultVirtualRow = memo(function AiVaultVirtualRow({
               : resumeStartup
           }
           worktreeInfo={worktreeInfo}
+          rowContextDisplay={rowContextDisplay}
           vaultScope={vaultScope}
           detailsExpanded={detailsExpanded}
           resumeDisabled={resumeDisabled}

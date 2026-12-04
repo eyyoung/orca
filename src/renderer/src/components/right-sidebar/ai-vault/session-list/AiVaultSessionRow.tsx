@@ -28,6 +28,7 @@ import { aiVaultSessionDeleteBlockedReason } from '../session-actions/ai-vault-s
 import { useAiVaultSessionDeleteHost } from '../session-actions/ai-vault-session-delete-action'
 import type { AiVaultSessionResumeActions } from '../session-actions/ai-vault-session-resume'
 import type { AiVaultSessionWorktreeInfo } from '../../../../../../shared/ai-vault/session-display/ai-vault-session-worktree'
+import type { AiVaultSessionRowContextDisplay } from './ai-vault-session-row-context'
 import {
   conversationRoleLabel,
   getSessionDetailsId,
@@ -46,6 +47,7 @@ export function VaultSessionRow({
   resumeStartup,
   realHomeResumeStartup,
   worktreeInfo,
+  rowContextDisplay,
   vaultScope,
   detailsExpanded,
   resumeDisabled,
@@ -81,6 +83,7 @@ export function VaultSessionRow({
   resumeStartup: AiVaultResumeStartup
   realHomeResumeStartup: AiVaultResumeStartup
   worktreeInfo: AiVaultSessionWorktreeInfo | null
+  rowContextDisplay?: AiVaultSessionRowContextDisplay | null
   vaultScope: AiVaultScope
   detailsExpanded: boolean
   resumeDisabled: boolean
@@ -267,6 +270,7 @@ export function VaultSessionRow({
         liveState={liveState}
         updatedAt={updatedAt}
         worktreeInfo={worktreeInfo}
+        rowContextDisplay={rowContextDisplay}
         vaultScope={vaultScope}
         sourceHostLabel={sourceHostLabel}
       />

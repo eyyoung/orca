@@ -27,13 +27,15 @@ import type {
 } from '../session-actions/ai-vault-session-resume'
 import type { AiVaultSessionWorktreeInfo } from '../../../../../../shared/ai-vault/session-display/ai-vault-session-worktree'
 import {
+  buildAiVaultListRows,
   extractVaultVirtualRowIndexes,
   getVaultStickyHeaderIndexes,
   VAULT_GROUP_HEADER_ROW_HEIGHT,
   VAULT_SESSION_ROW_HEIGHT
 } from './ai-vault-virtual-rows'
+import type { AiVaultSessionRowContextResolver } from './ai-vault-session-row-context'
 import type { AiVaultResumeInChatEligibility } from '../session-actions/ai-vault-session-resume-in-chat'
-import { AiVaultVirtualRow, type AiVaultListRow } from './AiVaultVirtualRow'
+import { AiVaultVirtualRow } from './AiVaultVirtualRow'
 import type { AiVaultSearchHit } from '../../../../../../shared/ai-vault/search/ai-vault-search-types'
 import {
   resolveAiVaultSessionRowChatActions,
@@ -71,6 +73,7 @@ export function AiVaultSessionVirtualList({
   isStructuredSessionOpen,
   getSessionLiveState,
   getWorktreeInfo,
+  getSessionRowContext,
   getSessionResumeState,
   getSessionResumeActions,
   getSessionResumeInChat,
@@ -115,6 +118,7 @@ export function AiVaultSessionVirtualList({
   isStructuredSessionOpen: (session: AiVaultSession) => boolean
   getSessionLiveState: (session: AiVaultSession) => AgentDotState | null
   getWorktreeInfo: (session: AiVaultSession) => AiVaultSessionWorktreeInfo | null
+  getSessionRowContext?: AiVaultSessionRowContextResolver
   getSessionResumeState: (session: AiVaultSession) => AiVaultSessionResumeState
   getSessionResumeActions: (session: AiVaultSession) => AiVaultSessionResumeActions
   getSessionResumeInChat: (session: AiVaultSession) => AiVaultResumeInChatEligibility
@@ -152,21 +156,10 @@ export function AiVaultSessionVirtualList({
     listScrollRef.current?.scrollTo({ top: 0 })
   }, [resultsKey])
 
-  const vaultRows = useMemo(() => {
-    const rows: AiVaultListRow[] = []
-    for (const sessionGroup of groups) {
-      const label = sessionGroup.label
-      if (label !== null) {
-        rows.push({ type: 'group', group: { ...sessionGroup, label } })
-      }
-      if (label === null || !collapsedGroups.has(sessionGroup.key)) {
-        for (const session of sessionGroup.sessions) {
-          rows.push({ type: 'session', groupKey: sessionGroup.key, session })
-        }
-      }
-    }
-    return rows
-  }, [collapsedGroups, groups])
+  const vaultRows = useMemo(
+    () => buildAiVaultListRows(groups, collapsedGroups),
+    [collapsedGroups, groups]
+  )
 
   const stickyHeaderIndexes = useMemo(() => getVaultStickyHeaderIndexes(vaultRows), [vaultRows])
   const selection = useAiVaultSessionSelection(
@@ -394,6 +387,7 @@ export function AiVaultSessionVirtualList({
                   isStructuredSessionOpen={isStructuredSessionOpen}
                   getSessionLiveState={getSessionLiveState}
                   getWorktreeInfo={getWorktreeInfo}
+                  getSessionRowContext={getSessionRowContext}
                   getSessionResumeState={getSessionResumeState}
                   getSessionResumeActions={getSessionResumeActions}
                   getSessionResumeInChat={getSessionResumeInChat}

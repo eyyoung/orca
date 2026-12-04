@@ -1,14 +1,20 @@
 import { useImperativeHandle, type ReactNode, type Ref, type RefObject } from 'react'
 import type {
   AiVaultAgent,
+  AiVaultGroup,
   AiVaultScope
 } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
 import type { AiVaultPanelWorkspace } from './ai-vault-panel-workspace'
 import type { AiVaultResumeHere } from '../session-actions/ai-vault-session-resume-here'
 
+export type AiVaultPanelFocusOptions = {
+  scope?: AiVaultScope
+  group?: AiVaultGroup
+}
+
 export type AiVaultPanelHandle = {
-  /** Focuses the search box, first switching scope when one is given. */
-  focusSearch: (scope?: AiVaultScope) => void
+  /** Focuses the search box, first applying any requested scope or grouping override. */
+  focusSearch: (options?: AiVaultPanelFocusOptions) => void
   /** Clears a non-empty search; false when there was nothing to clear. */
   clearSearch: () => boolean
 }
@@ -34,16 +40,20 @@ export function useAiVaultPanelHandle(
     query: string
     setQuery: (query: string) => void
     changeScope: (scope: AiVaultScope) => void
+    changeGroup: (group: AiVaultGroup) => void
     searchInputRef: RefObject<HTMLInputElement | null>
   }
 ): void {
-  const { query, setQuery, changeScope, searchInputRef } = panel
+  const { query, setQuery, changeScope, changeGroup, searchInputRef } = panel
   useImperativeHandle(
     ref,
     () => ({
-      focusSearch: (nextScope) => {
-        if (nextScope) {
-          changeScope(nextScope)
+      focusSearch: (options) => {
+        if (options?.scope) {
+          changeScope(options.scope)
+        }
+        if (options?.group) {
+          changeGroup(options.group)
         }
         searchInputRef.current?.focus()
         searchInputRef.current?.select()
@@ -53,6 +63,6 @@ export function useAiVaultPanelHandle(
         return query !== ''
       }
     }),
-    [changeScope, query, searchInputRef, setQuery]
+    [changeGroup, changeScope, query, searchInputRef, setQuery]
   )
 }

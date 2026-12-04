@@ -56,6 +56,17 @@ export type AiVaultSessionGroup = {
   sessions: AiVaultSession[]
 }
 
+export type AiVaultFlatSessionGroup = {
+  key: string
+  label: null
+  sessions: AiVaultSession[]
+}
+
+export type AiVaultSessionGroupingOptions = {
+  sessionProjectById?: ReadonlyMap<string, AiVaultSessionProject>
+  projectLabelByKey?: ReadonlyMap<string, string>
+}
+
 type ParsedQuery = {
   terms: string[]
   repoTerms: string[]
@@ -118,12 +129,30 @@ export function filterAiVaultSessions(
 
 export function groupAiVaultSessions(
   sessions: readonly AiVaultSession[],
+  group: Exclude<AiVaultGroup, 'none'>,
+  options?: AiVaultSessionGroupingOptions
+): AiVaultSessionGroup[]
+export function groupAiVaultSessions(
+  sessions: readonly AiVaultSession[],
+  group: 'none',
+  options?: AiVaultSessionGroupingOptions
+): AiVaultFlatSessionGroup[]
+export function groupAiVaultSessions(
+  sessions: readonly AiVaultSession[],
   group: AiVaultGroup,
-  options: {
-    sessionProjectById?: ReadonlyMap<string, AiVaultSessionProject>
-    projectLabelByKey?: ReadonlyMap<string, string>
-  } = {}
-): AiVaultSessionGroup[] {
+  options?: AiVaultSessionGroupingOptions
+): (AiVaultSessionGroup | AiVaultFlatSessionGroup)[]
+export function groupAiVaultSessions(
+  sessions: readonly AiVaultSession[],
+  group: AiVaultGroup,
+  options: AiVaultSessionGroupingOptions = {}
+): (AiVaultSessionGroup | AiVaultFlatSessionGroup)[] {
+  if (group === 'none') {
+    return sessions.length === 0
+      ? []
+      : [{ key: 'flat-recent', label: null, sessions: [...sessions] }]
+  }
+
   const groups = new Map<string, AiVaultSessionGroup>()
 
   for (const session of sessions) {
@@ -259,11 +288,8 @@ function sessionSortTime(session: AiVaultSession, sort: AiVaultSort): number {
 
 function getGroupIdentity(
   session: AiVaultSession,
-  group: AiVaultGroup,
-  options: {
-    sessionProjectById?: ReadonlyMap<string, AiVaultSessionProject>
-    projectLabelByKey?: ReadonlyMap<string, string>
-  }
+  group: Exclude<AiVaultGroup, 'none'>,
+  options: AiVaultSessionGroupingOptions
 ): Pick<AiVaultSessionGroup, 'key' | 'label'> {
   if (group === 'agent') {
     return { key: session.agent, label: agentLabel(session.agent) }

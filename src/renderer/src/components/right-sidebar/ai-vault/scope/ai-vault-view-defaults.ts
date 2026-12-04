@@ -14,7 +14,7 @@ import {
 export const DEFAULT_AI_VAULT_HIDE_EMPTY_SESSIONS = false
 export const DEFAULT_AI_VAULT_SORT: AiVaultSort = 'updated'
 export const DEFAULT_AI_VAULT_SEARCH_SORT: AiVaultSearchSort = 'relevance'
-export const DEFAULT_AI_VAULT_GROUP: AiVaultGroup = 'project'
+export const DEFAULT_AI_VAULT_GROUP: AiVaultGroup = 'none'
 
 // Sorts are uncounted: the bar shows them, so neither is a hidden adjustment.
 export function countAiVaultViewAdjustments(options: {

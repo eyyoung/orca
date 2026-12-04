@@ -64,7 +64,8 @@ export type AiVaultSort = 'updated' | 'created'
 export const AI_VAULT_SEARCH_SORTS = ['relevance', 'newest'] as const
 /** Order of full-text search results; the list above has its own `AiVaultSort`. */
 export type AiVaultSearchSort = (typeof AI_VAULT_SEARCH_SORTS)[number]
-export type AiVaultGroup = 'project' | 'folder' | 'agent'
+export const AI_VAULT_GROUPS = ['none', 'project', 'folder', 'agent'] as const
+export type AiVaultGroup = (typeof AI_VAULT_GROUPS)[number]
 
 export const AI_VAULT_AGENT_LABELS = {
   claude: 'Claude',

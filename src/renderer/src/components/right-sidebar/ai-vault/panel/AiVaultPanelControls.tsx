@@ -4,6 +4,7 @@ import {
   ArchiveRestore,
   ChevronRight,
   FolderOpen,
+  List,
   ListFilter,
   PanelsTopLeft,
   Server
@@ -334,6 +335,10 @@ export function VaultViewMenu({
               value={group}
               onValueChange={(value) => onGroupChange(value as AiVaultGroup)}
             >
+              <DropdownMenuRadioItem value="none">
+                <List className="size-3.5" />
+                {t('auto.components.right.sidebar.AiVaultPanelControls.noGrouping', 'No grouping')}
+              </DropdownMenuRadioItem>
               <DropdownMenuRadioItem value="project">
                 <PanelsTopLeft className="size-3.5" />
                 {t('auto.components.right.sidebar.AiVaultPanelControls.project', 'Project')}

@@ -182,13 +182,13 @@ export function closeGlobalSessionTab(
   closeTerminalTab(session.tabId, { reason: 'user' })
 }
 
-/** Open the cross-project AI Vault history panel in the right sidebar. */
+/** Open the cross-project AI Vault history panel in ungrouped recent order in the right sidebar. */
 export function openGlobalSessionHistory(): void {
   const state = useAppStore.getState()
   if (!canShowRightSidebarForView(state.activeView)) {
     returnToTerminalView(useAppStore)
   }
-  useAppStore.getState().showAiVaultSearch()
+  useAppStore.getState().showAiVaultSearch({ scope: 'all', group: 'none' })
 }
 
 /** Open the new-workspace composer in `session` mode (no worktree by default) from the Sessions panel. */

@@ -1,5 +1,6 @@
 import {
   AI_VAULT_AGENTS,
+  AI_VAULT_GROUPS,
   AI_VAULT_SEARCH_SORTS,
   type AiVaultAgent,
   type AiVaultGroup,
@@ -59,7 +60,7 @@ function isAiVaultSearchSort(value: unknown): value is AiVaultSearchSort {
 }
 
 function isAiVaultGroup(value: unknown): value is AiVaultGroup {
-  return value === 'project' || value === 'folder' || value === 'agent'
+  return AI_VAULT_GROUPS.some((group) => group === value)
 }
 
 export function normalizeAiVaultViewOptions(value: unknown): AiVaultViewOptions {

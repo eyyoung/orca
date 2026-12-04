@@ -65,7 +65,7 @@ export function useSessionSearchTipSetup({
       description: sessionSearchStatusMessage(readyToastStatus),
       action: {
         label: translate('featureTips.sessionSearch.readyToastOpen', 'Open'),
-        onClick: showAiVaultSearch
+        onClick: () => showAiVaultSearch()
       }
     })
   }, [readyToastStatus, showAiVaultSearch])

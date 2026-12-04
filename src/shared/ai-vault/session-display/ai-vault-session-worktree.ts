@@ -23,7 +23,7 @@ export type AiVaultSessionOwnerWorkspace = Pick<
   Worktree,
   'id' | 'path' | 'repoId' | 'displayName'
 > &
-  Partial<Pick<Worktree, 'hostId' | 'isArchived' | 'priorWorktreeIds'>>
+  Partial<Pick<Worktree, 'hostId' | 'isArchived' | 'priorWorktreeIds' | 'isMainWorktree'>>
 
 export type AiVaultSessionOwnerRepo = {
   id: string
@@ -38,6 +38,7 @@ export type AiVaultSessionWorktreeInfo = {
   label: string
   path: string
   worktreeId?: string
+  isMainWorktree?: boolean
 }
 
 type WorktreeCandidate = {
@@ -126,7 +127,8 @@ function worktreeInfoFromCandidate(candidate: WorktreeCandidate): AiVaultSession
     status: candidate.status,
     label: candidate.worktree.displayName || aiVaultWorktreeCompactPath(candidate.path),
     path: candidate.path,
-    worktreeId: candidate.worktree.id
+    worktreeId: candidate.worktree.id,
+    ...(candidate.worktree.isMainWorktree ? { isMainWorktree: true } : {})
   }
 }
 

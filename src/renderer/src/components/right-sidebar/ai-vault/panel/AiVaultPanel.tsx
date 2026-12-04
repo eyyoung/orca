@@ -29,6 +29,7 @@ import {
 } from '../session-list/AiVaultSessionListBar'
 import { aiVaultBrowseSortMenu, aiVaultSearchSortMenu } from '../scope/ai-vault-sort-options'
 import { AiVaultShowMoreSessionsRow } from '../session-list/AiVaultShowMoreSessionsRow'
+import { createAiVaultSessionRowContextResolver } from '../session-list/ai-vault-session-row-context'
 import { AiVaultSessionVirtualList } from '../session-list/AiVaultSessionVirtualList'
 import { useAiVaultSessionRefresh } from '../scanning/ai-vault-session-refresh'
 import { useAiVaultPanelHostScope } from '../scope/ai-vault-host-scope'
@@ -253,10 +254,23 @@ export default function AiVaultPanel({
     [filteredSessions, hostScopeOptions, searching, t]
   )
 
+  const getSessionRowContext = useMemo(
+    () =>
+      createAiVaultSessionRowContextResolver({
+        sessionProjectById,
+        projectLabelByKey,
+        vaultScope: scope,
+        vaultGroup: group,
+        searching
+      }),
+    [group, projectLabelByKey, scope, searching, sessionProjectById]
+  )
+
   useAiVaultPanelHandle(ref, {
     query,
     setQuery,
     changeScope: handleScopeChange,
+    changeGroup: setGroup,
     searchInputRef
   })
 
@@ -337,6 +351,8 @@ export default function AiVaultPanel({
                 value={sort}
                 menu={aiVaultBrowseSortMenu(t)}
                 onChange={setSort}
+                group={group}
+                onGroupChange={setGroup}
               />
             )}
         {(!searching || filteredSessions.length > 0 || search.loading) && (
@@ -364,6 +380,7 @@ export default function AiVaultPanel({
             isStructuredSessionOpen={paneActions.isStructuredSessionOpen}
             getSessionLiveState={paneActions.getSessionLiveState}
             getWorktreeInfo={getSessionWorktreeInfo}
+            getSessionRowContext={getSessionRowContext}
             onToggleGroup={toggleGroup}
             keyboardRef={keyboardRows ? listKeyboardRef : undefined}
             query={query}

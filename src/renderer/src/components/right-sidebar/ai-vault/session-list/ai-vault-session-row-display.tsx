@@ -11,7 +11,6 @@ import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 
 import { useRepoById } from '@/store/repos/use-repository-catalog'
 import { resolveRepoBadgeColor } from '../../../../../../shared/repository/appearance/repo-badge-color'
-import { splitWorktreeIdForFilesystem } from '../../../../../../shared/worktree/id'
 import {
   isAiVaultSessionRecoverableEmpty,
   type AiVaultScope,
@@ -27,9 +26,12 @@ import { agentLabel } from '../../../../../../shared/ai-vault/session-display/ai
 import './ai-vault-session-worktree'
 import {
   aiVaultWorktreeStatusLabel,
-  shouldShowAiVaultWorktreeStatusBadge,
-  shouldShowAiVaultSessionWorktreeLine
+  shouldShowAiVaultWorktreeStatusBadge
 } from './ai-vault-session-worktree-affordances'
+import {
+  resolveAiVaultSessionRowContextDisplay,
+  type AiVaultSessionRowContextDisplay
+} from './ai-vault-session-row-context'
 import type { AiVaultSessionWorktreeInfo } from '../../../../../../shared/ai-vault/session-display/ai-vault-session-worktree'
 
 export function getSessionDetailsId(sessionId: string): string {
@@ -41,6 +43,7 @@ export function SessionMetadata({
   liveState,
   updatedAt,
   worktreeInfo,
+  rowContextDisplay,
   vaultScope,
   sourceHostLabel
 }: {
@@ -48,12 +51,23 @@ export function SessionMetadata({
   liveState: AgentDotState | null
   updatedAt: string
   worktreeInfo: AiVaultSessionWorktreeInfo | null
+  rowContextDisplay?: AiVaultSessionRowContextDisplay | null
   vaultScope: AiVaultScope
   sourceHostLabel?: string
 }) {
   const t = useTranslate()
   const modelLabel = sessionModelLabel(session)
   const origin = antigravitySessionOrigin(session.filePath)
+  const resolvedContext =
+    rowContextDisplay !== undefined
+      ? rowContextDisplay
+      : resolveAiVaultSessionRowContextDisplay({
+          sessionProject: null,
+          worktreeInfo,
+          vaultScope,
+          vaultGroup: 'project',
+          searching: false
+        })
   return (
     <div
       data-testid="ai-vault-session-metadata"
@@ -133,9 +147,9 @@ export function SessionMetadata({
           </>
         ) : null}
       </div>
-      {shouldShowAiVaultSessionWorktreeLine(worktreeInfo, { vaultScope }) ? (
+      {resolvedContext ? (
         <div className="col-span-2 min-w-0">
-          <SessionWorktreeLine worktreeInfo={worktreeInfo} vaultScope={vaultScope} />
+          <SessionWorktreeLine display={resolvedContext} vaultScope={vaultScope} />
         </div>
       ) : null}
     </div>
@@ -143,38 +157,46 @@ export function SessionMetadata({
 }
 
 function SessionWorktreeLine({
-  worktreeInfo,
+  display,
   vaultScope
 }: {
-  worktreeInfo: AiVaultSessionWorktreeInfo
+  display: AiVaultSessionRowContextDisplay
   vaultScope: AiVaultScope
 }): React.JSX.Element {
   const t = useTranslate()
-  const repoId = worktreeInfo.worktreeId
-    ? (splitWorktreeIdForFilesystem(worktreeInfo.worktreeId)?.repoId ?? null)
-    : null
-  const repo = useRepoById(repoId)
+  const repo = useRepoById(display.repoId)
 
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-      {shouldShowAiVaultWorktreeStatusBadge(worktreeInfo.status, { vaultScope }) ? (
-        <span className="shrink-0 rounded-sm border border-sidebar-border bg-sidebar-accent/45 px-1.5 py-0.5 text-[10px] leading-none text-muted-foreground">
-          {aiVaultWorktreeStatusLabel(worktreeInfo.status, worktreeInfo.worktreeId, t)}
+      {display.worktreeStatus &&
+      shouldShowAiVaultWorktreeStatusBadge(display.worktreeStatus, { vaultScope }) ? (
+        <span className="shrink-0 rounded-sm border border-sidebar-border bg-sidebar-accent/45 px-1.5 py-0.5 text-3xs leading-none text-muted-foreground">
+          {aiVaultWorktreeStatusLabel(display.worktreeStatus, display.worktreeId, t)}
         </span>
       ) : null}
-      <Badge
-        variant="outline"
-        className="h-5 max-w-full gap-1 border-border/70 bg-background px-1.5 py-0 text-[11px] font-medium"
-        title={worktreeInfo.label}
-      >
-        <RepoBadgeLabel
-          name={worktreeInfo.label}
-          color={resolveRepoBadgeColor(repo?.badgeColor)}
-          repo={repo}
-          className="min-w-0 max-w-full"
-          badgeClassName="size-1.5"
-        />
-      </Badge>
+      <div className="flex min-w-0 max-w-full items-center gap-1.5">
+        <Badge
+          variant="dot"
+          className={display.secondaryLabel ? 'h-5 max-w-36' : 'h-5 max-w-full'}
+          title={display.primaryLabel}
+        >
+          <RepoBadgeLabel
+            name={display.primaryLabel}
+            color={resolveRepoBadgeColor(repo?.badgeColor)}
+            repo={repo}
+            className="min-w-0 max-w-full"
+            badgeClassName="size-1.5"
+          />
+        </Badge>
+        {display.secondaryLabel ? (
+          <span
+            className="min-w-0 truncate text-2xs text-muted-foreground"
+            title={display.secondaryLabel}
+          >
+            {display.secondaryLabel}
+          </span>
+        ) : null}
+      </div>
     </div>
   )
 }

@@ -4,7 +4,16 @@ import type {
   ActivityBarPosition,
   RightSidebarExplorerView
 } from '../../../../../shared/ui-chrome/ui-chrome-types'
+import type {
+  AiVaultGroup,
+  AiVaultScope
+} from '../../../../../shared/ai-vault/contracts/ai-vault-types'
 import { defaultFileSearchState } from '../editor/search/file-search-state'
+
+export type AiVaultSearchFocusOptions = {
+  scope?: AiVaultScope
+  group?: AiVaultGroup
+}
 
 export type RightSidebarState = {
   rightSidebarOpen: boolean
@@ -16,6 +25,8 @@ export type RightSidebarState = {
   rightSidebarRouteFocusesVaultSearch: boolean
   /** Set to ask the Agent Session Search panel to widen to all computers and focus its box. */
   aiVaultSearchFocusRequested: boolean
+  /** Optional scope/group overrides paired with `aiVaultSearchFocusRequested`. */
+  aiVaultSearchFocusOptions: AiVaultSearchFocusOptions | null
   rightSidebarTabByWorktree: Record<string, ActiveRightSidebarTab>
   rightSidebarExplorerViewByWorktree: Record<string, RightSidebarExplorerView>
   /** In memory: the tab the mounted sidebar renders, which differs from rightSidebarTab when that tab is hidden here. */
@@ -38,7 +49,7 @@ export type RightSidebarState = {
     query?: string | null
     includePattern?: string | null
   }) => void
-  showAiVaultSearch: () => void
+  showAiVaultSearch: (options?: AiVaultSearchFocusOptions) => void
   clearAiVaultSearchFocusRequest: () => void
   setRightSidebarEffectiveTab: (tab: ActiveRightSidebarTab | null) => void
   setActivityBarPosition: (position: ActivityBarPosition) => void
@@ -53,6 +64,7 @@ export function createRightSidebarState(set: EditorSet, _get: EditorGet): RightS
     rightSidebarRouteRequestId: 0,
     rightSidebarRouteFocusesVaultSearch: false,
     aiVaultSearchFocusRequested: false,
+    aiVaultSearchFocusOptions: null,
     rightSidebarTabByWorktree: {},
     rightSidebarExplorerViewByWorktree: {},
     rightSidebarEffectiveTab: null,
@@ -150,15 +162,22 @@ export function createRightSidebarState(set: EditorSet, _get: EditorGet): RightS
           }
         }
       }),
-    // Settings sends the user here; the panel owns scope, so this asks rather than writes.
-    showAiVaultSearch: () =>
+    // Settings and Sessions send the user here; the panel owns scope/group, so this asks rather than writes.
+    showAiVaultSearch: (options) =>
       set((s) => ({
         rightSidebarOpen: true,
         rightSidebarTab: 'vault' as const,
         rightSidebarRouteRequestId: s.rightSidebarRouteRequestId + 1,
-        aiVaultSearchFocusRequested: true
+        aiVaultSearchFocusRequested: true,
+        aiVaultSearchFocusOptions: options
+          ? {
+              ...(options.scope ? { scope: options.scope } : {}),
+              ...(options.group ? { group: options.group } : {})
+            }
+          : null
       })),
-    clearAiVaultSearchFocusRequest: () => set({ aiVaultSearchFocusRequested: false }),
+    clearAiVaultSearchFocusRequest: () =>
+      set({ aiVaultSearchFocusRequested: false, aiVaultSearchFocusOptions: null }),
     setRightSidebarEffectiveTab: (tab) =>
       set((s) => (s.rightSidebarEffectiveTab === tab ? {} : { rightSidebarEffectiveTab: tab })),
     setActivityBarPosition: (position) => set({ activityBarPosition: position })
