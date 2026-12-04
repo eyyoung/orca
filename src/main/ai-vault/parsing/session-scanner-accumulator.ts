@@ -3,8 +3,10 @@ import {
   aiVaultAgentLabel,
   type AiVaultAgent,
   type AiVaultSession,
+  type AiVaultSessionAutomationKind,
   type AiVaultSessionTitleKind
 } from '../../../shared/ai-vault/contracts/ai-vault-types'
+import { classifyAiVaultOpeningPromptAutomation } from '../../../shared/ai-vault/session-display/ai-vault-session-automation'
 import { buildAiVaultResumeCommand } from '../../../shared/ai-vault/resume/ai-vault-resume-command'
 import {
   LOCAL_EXECUTION_HOST_ID,
@@ -48,6 +50,7 @@ export function createAccumulator(args: {
     previewMessagesTruncated: false,
     firstUserPrompt: null,
     lastUserPrompt: null,
+    openingUserMessageChecked: false,
     queuedMessageCount: 0,
     subagentTranscriptCount: 0,
     earliestTimestampMs: 0,
@@ -111,6 +114,7 @@ export function finalizeSession(
     executionHostId?: ExecutionHostId
     executionHostPlatform?: NodeJS.Platform | null
     titleKind?: AiVaultSessionTitleKind
+    automationKind?: AiVaultSessionAutomationKind | null
   } = {}
 ): AiVaultSession | null {
   const sessionId = accumulator.sessionId.trim()
@@ -121,6 +125,10 @@ export function finalizeSession(
     accumulator.title ||
     accumulator.fallbackTitle ||
     generatedSessionTitle(accumulator.agent, sessionId)
+  const automationKind =
+    options.automationKind ??
+    accumulator.automationKind ??
+    (accumulator.title ? classifyAiVaultOpeningPromptAutomation(accumulator.title) : null)
 
   const executionHostId = options.executionHostId ?? LOCAL_EXECUTION_HOST_ID
 
@@ -161,7 +169,8 @@ export function finalizeSession(
       platform,
       codexHome: options.codexHome
     }),
-    subagent: null
+    subagent: null,
+    ...(automationKind ? { automationKind } : {})
   }
 }
 

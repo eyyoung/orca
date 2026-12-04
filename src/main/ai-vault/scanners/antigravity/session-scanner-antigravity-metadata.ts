@@ -110,6 +110,22 @@ export function antigravityMetadataTitles(metadata: string | null): Map<string, 
   return titles
 }
 
+/** Conversation IDs flagged internal (subagents / system runs) in conversation_metadata.json. */
+export function antigravityMetadataInternalIds(metadata: string | null): Set<string> {
+  const internalIds = new Set<string>()
+  for (const [id, value] of entries(parse(metadata)?.conversations)) {
+    if (!id || id.length > 512) {
+      continue
+    }
+    const entry = record(value)
+    const summary = record(entry?.summary)
+    if (entry?.is_internal === true || summary?.Internal === true) {
+      internalIds.add(id)
+    }
+  }
+  return internalIds
+}
+
 export async function readBoundedAntigravityIndex(
   chunks: AsyncIterable<Buffer>
 ): Promise<string | null> {

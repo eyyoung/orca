@@ -14,6 +14,10 @@ import { agentSessionOwnerObservationIsLive } from '../../../shared/agent-sessio
 import { defaultAgentChatLabel } from '../../../shared/agent-session/conversation-naming/agent-session-chat-label'
 import type { AiVaultListResult } from '../../../shared/ai-vault/contracts/ai-vault-types'
 import { ownedRowLastTurnPreview } from './owned-history-row-content'
+import {
+  createStructuredSessionAutomationLookup,
+  type StructuredSessionAutomationLookupOptions
+} from './structured-session-automation-lookup'
 import { isCursorAcpSessionRow } from '../../../shared/ai-vault/session-display/cursor-acp-session-path'
 import { isOrcaJournalSessionPath } from '../../../shared/ai-vault/session-display/orca-journal-session-path'
 import { historyRowFallsBackToChatLabel } from '../../../shared/agent-session/view/structured-chat-row-name'
@@ -51,13 +55,15 @@ export function projectStructuredAiVaultSessions(
   result: AiVaultListResult,
   opensChat: StructuredChatOpener,
   // Older clients size Show more by row count alone, so they keep a row per conversation.
-  listsChatOnce = true
+  listsChatOnce = true,
+  automationOptions?: StructuredSessionAutomationLookupOptions
 ): AiVaultListResult {
   const owner = historyRowOwnershipLookup()
   const deleted = historyRowOfDeletedChat()
   if (!owner) {
     return result
   }
+  const automationKindOf = createStructuredSessionAutomationLookup(automationOptions)
   const rows = result.sessions.flatMap(
     (session): HistoryRowWithOwner<(typeof result.sessions)[number]>[] => {
       const local = session.executionHostId === LOCAL_EXECUTION_HOST_ID
@@ -75,9 +81,11 @@ export function projectStructuredAiVaultSessions(
       if (!opensChat(ownership.provider)) {
         return []
       }
+      const automationKind = automationKindOf(ownership.sessionId) ?? session.automationKind
       const row = {
         ...session,
         ...ownedRow(session.agent, ownership),
+        ...(automationKind ? { automationKind } : {}),
         ...(ownership.role === 'head' && isCursorAcpSessionRow(session)
           ? ownedRowLastTurnPreview(session, ownership.sessionId)
           : null)
@@ -115,7 +123,8 @@ export function finalizeUnprojectedSearchResponse(
 export function projectStructuredAiVaultSearchResponse(
   response: AiVaultSearchResponse,
   opensChat: StructuredChatOpener,
-  transport: SessionSearchTransport = 'ipc'
+  transport: SessionSearchTransport = 'ipc',
+  automationOptions?: StructuredSessionAutomationLookupOptions
 ): AiVaultSearchResponse {
   if (response.kind !== 'results') {
     return response
@@ -125,6 +134,7 @@ export function projectStructuredAiVaultSearchResponse(
   if (!owner) {
     return finalizeUnprojectedSearchResponse(response, transport)
   }
+  const automationKindOf = createStructuredSessionAutomationLookup(automationOptions)
   return {
     ...response,
     hits: oneRowPerChat(
@@ -143,7 +153,15 @@ export function projectStructuredAiVaultSearchResponse(
           return []
         }
         const { resumeCommand: _resumeCommand, ...owned } = hit
-        const row = redactForTransport({ ...owned, ...ownedRow(hit.agent, ownership) }, transport)
+        const automationKind = automationKindOf(ownership.sessionId) ?? hit.automationKind
+        const row = redactForTransport(
+          {
+            ...owned,
+            ...ownedRow(hit.agent, ownership),
+            ...(automationKind ? { automationKind } : {})
+          },
+          transport
+        )
         return [{ row, ownership, filePath }]
       })
     )

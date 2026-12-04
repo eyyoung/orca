@@ -9,10 +9,17 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { AiVaultScanIssue } from '../../../../shared/ai-vault/contracts/ai-vault-types'
 import {
+  antigravityHistoryPathForBrainDir,
   isAntigravityTranscriptPath,
   shouldDescendAntigravityBrainDirectory,
   shouldDescendAntigravityLogsDirectory
 } from './session-scanner-antigravity-paths'
+import {
+  antigravityCachePath,
+  antigravityMetadataInternalIds
+} from './session-scanner-antigravity-metadata'
+import { readLocalAntigravityHistory } from './session-scanner-antigravity-history'
+import { throwIfAiVaultScanCancelled } from '../../scan-lifecycle/ai-vault-scan-cancellation'
 import { discoverFiles } from '../../discovery/session-scanner-discovery'
 import type { AiVaultAgentSource } from '../../discovery/session-scanner-agent-sources'
 import type { AiVaultScanOptions, SessionFileDiscovery } from '../../session-scanner-types'
@@ -60,17 +67,21 @@ export function antigravityDiscoveries(
 ): Promise<SessionFileDiscovery>[] {
   const rootDirs = antigravityBrainRootDirs(options, wslHomeDirs)
   const keepScopeFiles = scopeWalksAgentFiles('antigravity', options.scopePaths)
-  return rootDirs.map((rootDir) => {
+  return rootDirs.map(async (rootDir) => {
+    const internalIds = await readAntigravityInternalConversationIds(rootDir, options.signal)
     const antigravityArtifactPaths = new Map<string, string>()
     const chunkOnlyLogsDirs: string[] = []
-    return discoverFiles({
+    const discovery = await discoverFiles({
       rootDir,
       limit,
       agent: 'antigravity',
       issues,
       extensions: [...ANTIGRAVITY_SESSION_SOURCE.extensions],
       filePredicate: ANTIGRAVITY_SESSION_SOURCE.filePredicate,
-      directoryPredicate: shouldDescendAntigravityLogsDirectory,
+      // Skip internal subagent directories before stat/limit budgeting so they never crowd out user sessions.
+      directoryPredicate: (name, depth) =>
+        (depth !== 0 || !internalIds.has(name)) &&
+        shouldDescendAntigravityLogsDirectory(name, depth),
       onDirectoryEntries: (dirPath, entries) => {
         recordAntigravityArtifactPath(antigravityArtifactPaths, rootDir, dirPath, entries)
         recordChunkOnlyAntigravityLogsDir(chunkOnlyLogsDirs, rootDir, dirPath, entries)
@@ -79,17 +90,34 @@ export function antigravityDiscoveries(
       statCache: options.statCache,
       signal: options.signal
     })
-      .then((discovery) =>
-        appendChunkedAntigravityTranscripts(
-          discovery,
-          chunkOnlyLogsDirs,
-          limit,
-          keepScopeFiles,
-          issues,
-          options.signal
-        )
-      )
-      .then((discovery) => completeAntigravityTranscriptPairs(discovery, issues))
-      .then((discovery) => ({ ...discovery, antigravityArtifactPaths }))
+    const withChunks = await appendChunkedAntigravityTranscripts(
+      discovery,
+      chunkOnlyLogsDirs,
+      limit,
+      keepScopeFiles,
+      issues,
+      options.signal
+    )
+    const paired = await completeAntigravityTranscriptPairs(withChunks, issues)
+    return { ...paired, antigravityArtifactPaths }
   })
+}
+
+async function readAntigravityInternalConversationIds(
+  brainDir: string,
+  signal?: AbortSignal
+): Promise<ReadonlySet<string>> {
+  const metadataPath = antigravityCachePath(
+    antigravityHistoryPathForBrainDir(brainDir),
+    'conversation_metadata.json'
+  )
+  try {
+    return antigravityMetadataInternalIds(await readLocalAntigravityHistory(metadataPath, signal))
+  } catch (error) {
+    throwIfAiVaultScanCancelled(signal)
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw error
+    }
+    return new Set()
+  }
 }

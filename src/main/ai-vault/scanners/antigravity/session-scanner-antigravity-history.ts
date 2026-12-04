@@ -1,6 +1,7 @@
 import {
   ANTIGRAVITY_INDEX_MAX_BYTES,
   antigravityCachePath,
+  antigravityMetadataInternalIds,
   antigravityMetadataWorkspaces,
   readBoundedAntigravityIndex
 } from './session-scanner-antigravity-metadata'
@@ -74,6 +75,7 @@ type AntigravityHistoryIndex = {
 
 type AntigravityWorkspaceIndex = AntigravityHistoryIndex & {
   workspaceUriPathById: Map<string, string | null>
+  internalIds: Set<string>
 }
 
 export type AntigravityWorkspaceResolver = {
@@ -115,6 +117,7 @@ export function createAntigravityWorkspaceResolver(
               projects: projects ?? null,
               lastConversations: lastConversations ?? null
             })
+            const internalIds = antigravityMetadataInternalIds(metadata ?? null)
             for (const [id, path] of paths) {
               if (!index.byId.has(id)) {
                 index.byId.set(id, path)
@@ -122,7 +125,7 @@ export function createAntigravityWorkspaceResolver(
                 index.byId.set(id, null)
               }
             }
-            return { ...index, workspaceUriPathById }
+            return { ...index, workspaceUriPathById, internalIds }
           })
           .catch((error: unknown) => {
             if (indexes.get(historyPath) === pending) {
@@ -133,8 +136,20 @@ export function createAntigravityWorkspaceResolver(
         index = pending
         indexes.set(historyPath, pending)
       }
-      const workspace = findAntigravityWorkspace(session, await index)
-      return workspace ? { ...session, cwd: workspace } : session
+      const resolvedIndex = await index
+      const workspace = findAntigravityWorkspace(session, resolvedIndex)
+      const isInternal = resolvedIndex.internalIds.has(session.sessionId)
+      if (workspace) {
+        if (session.automationKind === 'subagent' && !isInternal) {
+          const { automationKind: _ignored, ...rest } = session
+          return { ...rest, cwd: workspace }
+        }
+        return { ...session, cwd: workspace }
+      }
+      if (isInternal && session.automationKind !== 'subagent') {
+        return { ...session, automationKind: 'subagent' }
+      }
+      return session
     }
   }
 }

@@ -1,7 +1,7 @@
 // Which of a bot's conversations are its own background runs (Look around, Tidy-up), never chats.
 import type { BotLookAroundStore } from './bot-look-around-store'
-import { LOOK_AROUND_PROMPT_OPENING } from './bot-look-around-prompt'
-import { TIDY_UP_PROMPT_OPENING } from './bot-memory-tidy-up'
+import { LOOK_AROUND_PROMPT_OPENING } from '../../shared/bots/bot-look-around'
+import { TIDY_UP_PROMPT_OPENING } from '../../shared/bots/bot-tidy-up'
 
 export type BotBackgroundRuns = Pick<BotLookAroundStore, 'botOfLook' | 'botOfTidyUp'>
 

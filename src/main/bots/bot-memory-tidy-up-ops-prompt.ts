@@ -3,10 +3,10 @@
 import { fenceQuotedText } from '../../shared/quoted-text-fence'
 import { memorySnapshotText, type MemorySnapshotLine, TIDY_UP_OPS_MAX_LOSS } from './bot-memory-ops'
 import { ownerTypedSegments } from './bot-memory-ops-pilot'
+import { TIDY_UP_PROMPT_OPENING } from '../../shared/bots/bot-tidy-up'
 import {
   memoryFilesText,
   TIDY_UP_CHATS,
-  TIDY_UP_PROMPT_OPENING,
   type TidyUpChat,
   type TidyUpMemoryFile
 } from './bot-memory-tidy-up'

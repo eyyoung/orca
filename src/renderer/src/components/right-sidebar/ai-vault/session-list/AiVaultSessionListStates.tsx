@@ -36,11 +36,79 @@ export function SessionLoadingState({
   )
 }
 
-export function EmptyState({ title }: { title: string }): React.JSX.Element {
+export function EmptyState({
+  title,
+  description
+}: {
+  title: string
+  description?: string
+}): React.JSX.Element {
   return (
     <div className="flex h-full flex-col items-center justify-center px-4 text-center text-muted-foreground">
       <ArchiveRestore className="mb-3 size-7 opacity-50" />
       <p className="text-sm font-medium">{title}</p>
+      {description ? <p className="mt-1.5 max-w-60 text-xs">{description}</p> : null}
     </div>
   )
+}
+
+export function AiVaultSessionListStatus({
+  loading,
+  scopePending,
+  scanProgressShown,
+  sessionsCount,
+  filteredSessionsCount,
+  hiddenBySubagentFilter,
+  noAgentsSelected,
+  error
+}: {
+  loading: boolean
+  scopePending: boolean
+  scanProgressShown: boolean
+  sessionsCount: number
+  filteredSessionsCount: number
+  hiddenBySubagentFilter: boolean
+  noAgentsSelected: boolean
+  error: string | null
+}): React.JSX.Element | null {
+  const t = useTranslate()
+  if (
+    (loading && sessionsCount === 0) ||
+    (scopePending && filteredSessionsCount === 0 && !noAgentsSelected)
+  ) {
+    return <SessionLoadingState showLabel={!scanProgressShown} />
+  }
+  if (!loading && sessionsCount === 0 && !error) {
+    return (
+      <EmptyState
+        title={t(
+          'auto.components.right.sidebar.AiVaultPanel.noAgentSessionsFound',
+          'No agent sessions found'
+        )}
+      />
+    )
+  }
+  if (sessionsCount > 0 && filteredSessionsCount === 0 && (!scopePending || noAgentsSelected)) {
+    return (
+      <EmptyState
+        title={
+          noAgentsSelected
+            ? t('auto.components.right.sidebar.AiVaultPanel.noAgentsSelected', 'No agents selected')
+            : t(
+                'auto.components.right.sidebar.AiVaultPanel.noSessionsMatchFilters',
+                'No sessions match the current filters'
+              )
+        }
+        description={
+          !noAgentsSelected && hiddenBySubagentFilter
+            ? t(
+                'auto.components.right.sidebar.AiVaultPanel.hiddenSubagentsHint',
+                'Subagents, workers, and bot background runs are hidden. Enable "Show subagents & workers" in View options to see them.'
+              )
+            : undefined
+        }
+      />
+    )
+  }
+  return null
 }

@@ -36,7 +36,8 @@ export function aiVaultSearchHitToSession(
     ...(hit.accountHome !== undefined
       ? { accountHome: hit.accountHome, accountWslDistro: hit.accountWslDistro }
       : {}),
-    ...(hit.structuredSession ? { structuredSession: hit.structuredSession } : {})
+    ...(hit.structuredSession ? { structuredSession: hit.structuredSession } : {}),
+    ...(hit.automationKind ? { automationKind: hit.automationKind } : {})
   }
 }
 
@@ -62,6 +63,9 @@ export function withAiVaultHistoryPreviews(
           ...withAiVaultSessionCwdAliases(hitSession, row),
           ...(row.antigravityArtifactPath
             ? { antigravityArtifactPath: row.antigravityArtifactPath }
+            : {}),
+          ...(hitSession.automationKind === undefined && row.automationKind !== undefined
+            ? { automationKind: row.automationKind }
             : {})
         }
       : hitSession

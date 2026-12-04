@@ -67,11 +67,13 @@ export function AiVaultPanelSearch({
   search,
   noAgents,
   listed,
+  hiddenBySubagentFilter = false,
   children
 }: {
   search: ReturnType<typeof useAiVaultPanelSearch>
   noAgents: boolean
   listed: boolean
+  hiddenBySubagentFilter?: boolean
   children: ReactNode
 }) {
   const t = useTranslate()
@@ -166,18 +168,33 @@ export function AiVaultPanelSearch({
       'No full-text matches. Showing sessions whose title or details match.'
     )
   } else if (!message && !listed && response?.kind === 'results') {
-    message = t('sessionSearch.panel.noMatchesToShow', 'No matching sessions to show.')
+    message = hiddenBySubagentFilter
+      ? t(
+          'auto.components.right.sidebar.AiVaultPanel.hiddenSubagentsHint',
+          'Subagents, workers, and bot background runs are hidden. Enable "Show subagents & workers" in View options to see them.'
+        )
+      : t('sessionSearch.panel.noMatchesToShow', 'No matching sessions to show.')
   }
+  const showHiddenSubagentsNote =
+    !noAgents && !listed && hiddenBySubagentFilter && response?.kind !== 'results'
   const skippedHosts =
     response?.kind === 'results' ? describeSkippedHosts(response.hosts ?? [], t) : null
   return (
     <>
-      {(message || skippedHosts) && (
+      {(message || skippedHosts || showHiddenSubagentsNote) && (
         <div
           className="space-y-2 border-b border-sidebar-border px-3 py-3 text-xs text-muted-foreground"
           role="status"
         >
           {message && <p>{message}</p>}
+          {showHiddenSubagentsNote && (
+            <p>
+              {t(
+                'auto.components.right.sidebar.AiVaultPanel.hiddenSubagentsHint',
+                'Subagents, workers, and bot background runs are hidden. Enable "Show subagents & workers" in View options to see them.'
+              )}
+            </p>
+          )}
           {skippedHosts && <p>{skippedHosts}</p>}
           {needsLocalConsent ? (
             <>

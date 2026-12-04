@@ -17,7 +17,8 @@ import { buildAiVaultListRows } from './ai-vault-virtual-rows'
 import {
   countAiVaultViewAdjustments,
   DEFAULT_AI_VAULT_GROUP,
-  DEFAULT_AI_VAULT_HIDE_EMPTY_SESSIONS
+  DEFAULT_AI_VAULT_HIDE_EMPTY_SESSIONS,
+  DEFAULT_AI_VAULT_SHOW_SUBAGENT_SESSIONS
 } from '../scope/ai-vault-view-defaults'
 import {
   AI_VAULT_VIEW_OPTIONS_STORAGE_KEY,
@@ -210,6 +211,106 @@ describe('AI Vault flat recency grouping and view option persistence', () => {
     const noneOptions = { ...createDefaultAiVaultViewOptions(), group: 'none' as const }
     expect(writeAiVaultViewOptions(noneOptions, storage)).toBe(true)
     expect(readAiVaultViewOptions(storage).group).toBe('none')
+  })
+
+  it('hides subagent, worker, and bot background sessions by default in browse and search modes and reports hiddenBySubagentFilter', () => {
+    expect(DEFAULT_AI_VAULT_SHOW_SUBAGENT_SESSIONS).toBe(false)
+    expect(createDefaultAiVaultViewOptions().showSubagentSessions).toBe(false)
+    expect(
+      countAiVaultViewAdjustments({
+        agents: AI_VAULT_AGENTS,
+        group: 'none',
+        hideEmptySessions: DEFAULT_AI_VAULT_HIDE_EMPTY_SESSIONS,
+        showSubagentSessions: true,
+        sessionLimit: DEFAULT_AI_VAULT_SESSION_LIMIT
+      })
+    ).toBe(1)
+
+    const backing = new Map<string, string>()
+    const storage = {
+      getItem: (key: string) => backing.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        backing.set(key, value)
+      }
+    }
+    backing.set(AI_VAULT_VIEW_OPTIONS_STORAGE_KEY, JSON.stringify({ group: 'none' }))
+    expect(readAiVaultViewOptions(storage).showSubagentSessions).toBe(false)
+    expect(
+      writeAiVaultViewOptions(
+        { ...createDefaultAiVaultViewOptions(), showSubagentSessions: true },
+        storage
+      )
+    ).toBe(true)
+    expect(readAiVaultViewOptions(storage).showSubagentSessions).toBe(true)
+
+    const userRow = { ...session('user-1', 'claude', 4), title: 'Normal session' }
+    const workerRow = {
+      ...session('worker-1', 'claude', 4),
+      title: 'Worker task',
+      automationKind: 'worker' as const
+    }
+    const subagentRow = {
+      ...session('agy-sub', 'antigravity', 3),
+      title: 'Antigravity 0649faa6',
+      cwd: null,
+      previewMessages: [{ role: 'assistant' as const, text: 'Internal work', timestamp: null }]
+    }
+
+    const browseHidden = renderHook(() =>
+      useAiVaultPanelSessions([userRow, workerRow, subagentRow], 'browse', 'none', {
+        query: '',
+        agents: ['claude', 'antigravity'],
+        scope: 'all',
+        sort: 'updated',
+        activeWorktreePaths: [],
+        hideEmptySessions: false,
+        showSubagentSessions: false
+      })
+    )
+    expect(browseHidden.result.current.filteredSessions.map((r) => r.id)).toEqual(['user-1'])
+    expect(browseHidden.result.current.hiddenBySubagentFilter).toBe(false)
+
+    const allAutomatedHidden = renderHook(() =>
+      useAiVaultPanelSessions([workerRow, subagentRow], 'browse', 'none', {
+        query: '',
+        agents: ['claude', 'antigravity'],
+        scope: 'all',
+        sort: 'updated',
+        activeWorktreePaths: [],
+        hideEmptySessions: false,
+        showSubagentSessions: false
+      })
+    )
+    expect(allAutomatedHidden.result.current.filteredSessions).toEqual([])
+    expect(allAutomatedHidden.result.current.hiddenBySubagentFilter).toBe(true)
+
+    const searchHitsHidden = renderHook(() =>
+      useAiVaultPanelSessions([workerRow], 'search-hits', 'none', {
+        query: 'Worker',
+        agents: ['claude'],
+        scope: 'all',
+        sort: 'updated',
+        activeWorktreePaths: [],
+        hideEmptySessions: false,
+        showSubagentSessions: false
+      })
+    )
+    expect(searchHitsHidden.result.current.filteredSessions).toEqual([])
+    expect(searchHitsHidden.result.current.hiddenBySubagentFilter).toBe(true)
+
+    const searchHitsShown = renderHook(() =>
+      useAiVaultPanelSessions([workerRow], 'search-hits', 'none', {
+        query: 'Worker',
+        agents: ['claude'],
+        scope: 'all',
+        sort: 'updated',
+        activeWorktreePaths: [],
+        hideEmptySessions: false,
+        showSubagentSessions: true
+      })
+    )
+    expect(searchHitsShown.result.current.filteredSessions.map((r) => r.id)).toEqual(['worker-1'])
+    expect(searchHitsShown.result.current.hiddenBySubagentFilter).toBe(false)
   })
 })
 

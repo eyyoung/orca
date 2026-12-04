@@ -3,6 +3,7 @@ import type {
   AiVaultAgent,
   AiVaultScanIssue,
   AiVaultSession,
+  AiVaultSessionAutomationKind,
   AiVaultSessionPreviewMessage
 } from '../../shared/ai-vault/contracts/ai-vault-types'
 import type { ExecutionHostId } from '../../shared/execution-host/execution-host'
@@ -185,6 +186,8 @@ export type SessionAccumulator = {
   copilotCumulativeShutdownTokens?: number
   firstUserPrompt: string | null
   lastUserPrompt: string | null
+  openingUserMessageChecked: boolean
+  automationKind?: AiVaultSessionAutomationKind | null
   // Recoverable signal for a zero-turn transcript (see AiVaultSession).
   queuedMessageCount: number
   subagentTranscriptCount: number

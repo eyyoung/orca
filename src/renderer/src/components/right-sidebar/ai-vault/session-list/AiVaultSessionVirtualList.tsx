@@ -7,7 +7,6 @@ import type {
   AiVaultSession
 } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
 import type { AiVaultResumeStartup } from '../../../../../../shared/ai-vault/resume/ai-vault-resume-startup'
-import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useLatestHandler } from '@/lib/use-latest-handler'
 import {
@@ -18,7 +17,7 @@ import {
 } from './ai-vault-resume-pick'
 import { measureVirtualRowRetainingHiddenSize } from '@/lib/list-interaction/virtualized-hidden-row-measurement'
 import { getActiveStickyHeaderIndexForScroll } from '../../../sidebar/worktree-list/viewport/virtual-rows'
-import { EmptyState, SessionLoadingState } from './AiVaultSessionListStates'
+import { AiVaultSessionListStatus } from './AiVaultSessionListStates'
 import type { AiVaultSessionListGroup } from './ai-vault-session-filters'
 import type { AiVaultOriginalPaneTarget } from '../session-actions/ai-vault-original-pane'
 import type {
@@ -65,6 +64,7 @@ export function AiVaultSessionVirtualList({
   scanProgressShown = false,
   sessionsCount,
   filteredSessionsCount,
+  hiddenBySubagentFilter = false,
   noAgentsSelected,
   error,
   vaultScope,
@@ -110,6 +110,7 @@ export function AiVaultSessionVirtualList({
   scanProgressShown?: boolean
   sessionsCount: number
   filteredSessionsCount: number
+  hiddenBySubagentFilter?: boolean
   noAgentsSelected: boolean
   error: string | null
   vaultScope: AiVaultScope
@@ -147,7 +148,6 @@ export function AiVaultSessionVirtualList({
   /** Set in `/resume`: picking a row resumes it in that chat, and rows offer no other action. */
   resumeHere?: AiVaultResumeHere
 }): React.JSX.Element {
-  const t = useTranslate()
   const listScrollRef = useRef<HTMLDivElement>(null)
   const stickyRangeStartIndexRef = useRef(0)
   const activeStickyHeaderIndexRef = useRef<number | null>(null)
@@ -323,35 +323,16 @@ export function AiVaultSessionVirtualList({
         ref={listScrollRef}
         className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden scrollbar-sleek"
       >
-        {(loading && sessionsCount === 0) ||
-        (scopePending && filteredSessionsCount === 0 && !noAgentsSelected) ? (
-          <SessionLoadingState showLabel={!scanProgressShown} />
-        ) : null}
-
-        {!loading && sessionsCount === 0 && !error ? (
-          <EmptyState
-            title={t(
-              'auto.components.right.sidebar.AiVaultPanel.noAgentSessionsFound',
-              'No agent sessions found'
-            )}
-          />
-        ) : null}
-
-        {sessionsCount > 0 && filteredSessionsCount === 0 && (!scopePending || noAgentsSelected) ? (
-          <EmptyState
-            title={
-              noAgentsSelected
-                ? t(
-                    'auto.components.right.sidebar.AiVaultPanel.noAgentsSelected',
-                    'No agents selected'
-                  )
-                : t(
-                    'auto.components.right.sidebar.AiVaultPanel.noSessionsMatchFilters',
-                    'No sessions match the current filters'
-                  )
-            }
-          />
-        ) : null}
+        <AiVaultSessionListStatus
+          loading={loading}
+          scopePending={scopePending}
+          scanProgressShown={scanProgressShown}
+          sessionsCount={sessionsCount}
+          filteredSessionsCount={filteredSessionsCount}
+          hiddenBySubagentFilter={hiddenBySubagentFilter}
+          noAgentsSelected={noAgentsSelected}
+          error={error}
+        />
 
         {vaultRows.length > 0 ? (
           <div

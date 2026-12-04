@@ -96,22 +96,7 @@ export default function AiVaultPanel({
   const listKeyboardRef = useRef<AiVaultSessionListKeyboard>(null)
   const keyboardRows = onSessionOpened !== undefined
   // Why: scope depends on current workspace/project availability, so only stable view options persist.
-  const {
-    agents,
-    sort,
-    searchSort,
-    group,
-    hideEmptySessions,
-    sessionLimit,
-    setSort,
-    setSearchSort,
-    setGroup,
-    setHideEmptySessions,
-    setSessionLimit,
-    setAgentEnabled,
-    setAllAgentsEnabled,
-    resetViewOptions
-  } = usePersistedAiVaultViewOptions(initialAgents)
+  const view = usePersistedAiVaultViewOptions(initialAgents)
   const { executionHostScope, onExecutionHostScopeChange, hostScopeOptions } =
     useAiVaultPanelHostScope(activeWorktreeId ?? null, resumeTargetState)
   useAiVaultResumeCatalogs(executionHostScope)
@@ -164,7 +149,7 @@ export default function AiVaultPanel({
     scanResult,
     sessions: history,
     loadedSessionLimit
-  } = useAiVaultSessionRefresh(scopePaths, executionHostScope, sessionLimit, scope !== 'all')
+  } = useAiVaultSessionRefresh(scopePaths, executionHostScope, view.sessionLimit, scope !== 'all')
   // Send scope identity: the host owns project worktree enumeration, and hundreds of paths cannot fit a request.
   const searchWithin = useMemo(
     () =>
@@ -175,8 +160,8 @@ export default function AiVaultPanel({
       }),
     [activeProjectKey, activeWorktree?.id, scope]
   )
-  const search = useAiVaultPanelSearch(query, agents, searchWithin, executionHostScope, {
-    sort: searchSort,
+  const search = useAiVaultPanelSearch(query, view.agents, searchWithin, executionHostScope, {
+    sort: view.searchSort,
     submitted: querySubmitted
   })
   const { searching, searchHits } = search
@@ -188,8 +173,8 @@ export default function AiVaultPanel({
     scopePaths,
     scopeOnly: scope !== 'all',
     includeAntigravityIdeSessions: true,
-    limit: sessionLimit === 'unlimited' ? undefined : sessionLimit,
-    unlimited: sessionLimit === 'unlimited'
+    limit: view.sessionLimit === 'unlimited' ? undefined : view.sessionLimit,
+    unlimited: view.sessionLimit === 'unlimited'
   })
   const scanProgress = useAiVaultScanProgress(executionHostScope, requestedScanKey)
   const stripProgress = searching ? null : scanProgress
@@ -226,29 +211,36 @@ export default function AiVaultPanel({
   // The Session History picker always hides empty sessions, so the sidebar's empty-session setting does not apply.
   const alwaysHideEmptySessions = resumeHere !== undefined
   const viewAdjustmentCount = countAiVaultViewAdjustments({
-    agents,
-    group,
+    agents: view.agents,
+    group: view.group,
     hideEmptySessions: alwaysHideEmptySessions
       ? DEFAULT_AI_VAULT_HIDE_EMPTY_SESSIONS
-      : hideEmptySessions,
-    sessionLimit
+      : view.hideEmptySessions,
+    showSubagentSessions: view.showSubagentSessions,
+    sessionLimit: view.sessionLimit
   })
 
-  const { filteredSessions, groups } = useAiVaultPanelSessions(sessions, listMode, group, {
-    query,
-    agents,
-    scope,
-    sort,
-    activeWorktreePaths,
-    activeProjectKey,
-    sessionProjectById,
-    projectLabelByKey,
-    hideEmptySessions,
-    alwaysHideEmptySessions,
-    searchHits,
-    // A group room's member rows list once, in the group's home.
-    roomRows: useAiVaultGroupRoomRows()
-  })
+  const { filteredSessions, groups, hiddenBySubagentFilter } = useAiVaultPanelSessions(
+    sessions,
+    listMode,
+    view.group,
+    {
+      query,
+      agents: view.agents,
+      scope,
+      sort: view.sort,
+      activeWorktreePaths,
+      activeProjectKey,
+      sessionProjectById,
+      projectLabelByKey,
+      hideEmptySessions: view.hideEmptySessions,
+      showSubagentSessions: view.showSubagentSessions,
+      alwaysHideEmptySessions,
+      searchHits,
+      // A group room's member rows list once, in the group's home.
+      roomRows: useAiVaultGroupRoomRows()
+    }
+  )
   const searchHitHostLabels = useMemo(
     () => (searching ? aiVaultSearchHitHostLabels(filteredSessions, hostScopeOptions, t) : null),
     [filteredSessions, hostScopeOptions, searching, t]
@@ -260,17 +252,17 @@ export default function AiVaultPanel({
         sessionProjectById,
         projectLabelByKey,
         vaultScope: scope,
-        vaultGroup: group,
+        vaultGroup: view.group,
         searching
       }),
-    [group, projectLabelByKey, scope, searching, sessionProjectById]
+    [view.group, projectLabelByKey, scope, searching, sessionProjectById]
   )
 
   useAiVaultPanelHandle(ref, {
     query,
     setQuery,
     changeScope: handleScopeChange,
-    changeGroup: setGroup,
+    changeGroup: view.setGroup,
     searchInputRef
   })
 
@@ -300,10 +292,11 @@ export default function AiVaultPanel({
         scope={scope}
         executionHostScope={executionHostScope}
         hostScopeOptions={hostScopeOptions}
-        agents={agents}
-        group={group}
-        hideEmptySessions={hideEmptySessions}
-        sessionLimit={sessionLimit}
+        agents={view.agents}
+        group={view.group}
+        hideEmptySessions={view.hideEmptySessions}
+        showSubagentSessions={view.showSubagentSessions}
+        sessionLimit={view.sessionLimit}
         adjustmentCount={viewAdjustmentCount}
         searchInputRef={searchInputRef}
         headerAction={headerAction}
@@ -313,12 +306,13 @@ export default function AiVaultPanel({
         onQueryChange={setQuery}
         onScopeChange={handleScopeChange}
         onExecutionHostScopeChange={onExecutionHostScopeChange}
-        onAgentEnabledChange={setAgentEnabled}
-        onAllAgentsEnabledChange={setAllAgentsEnabled}
-        onGroupChange={setGroup}
-        onHideEmptySessionsChange={alwaysHideEmptySessions ? undefined : setHideEmptySessions}
-        onSessionLimitChange={setSessionLimit}
-        onReset={resetViewOptions}
+        onAgentEnabledChange={view.setAgentEnabled}
+        onAllAgentsEnabledChange={view.setAllAgentsEnabled}
+        onGroupChange={view.setGroup}
+        onHideEmptySessionsChange={alwaysHideEmptySessions ? undefined : view.setHideEmptySessions}
+        onShowSubagentSessionsChange={view.setShowSubagentSessions}
+        onSessionLimitChange={view.setSessionLimit}
+        onReset={view.resetViewOptions}
         onRefresh={() => (searching ? search.retry() : void refresh({ force: true }))}
       />
 
@@ -333,26 +327,27 @@ export default function AiVaultPanel({
       {!searching && <AiVaultScanIssueBanners scanResult={scanResult} />}
       <AiVaultPanelSearch
         search={search}
-        noAgents={agents.length === 0}
+        noAgents={view.agents.length === 0}
         listed={filteredSessions.length > 0}
+        hiddenBySubagentFilter={hiddenBySubagentFilter}
       >
         {searching
           ? filteredSessions.length > 0 && (
               <AiVaultSessionListBar
                 label={aiVaultResultCountLabel(filteredSessions.length, t)}
-                value={searchSort}
+                value={view.searchSort}
                 menu={aiVaultSearchSortMenu(t)}
-                onChange={setSearchSort}
+                onChange={view.setSearchSort}
               />
             )
           : sessions.length > 0 && (
               <AiVaultSessionListBar
                 label={aiVaultSessionCountLabel(filteredSessions.length, sessions.length, t)}
-                value={sort}
+                value={view.sort}
                 menu={aiVaultBrowseSortMenu(t)}
-                onChange={setSort}
-                group={group}
-                onGroupChange={setGroup}
+                onChange={view.setSort}
+                group={view.group}
+                onGroupChange={view.setGroup}
               />
             )}
         {(!searching || filteredSessions.length > 0 || search.loading) && (
@@ -370,7 +365,8 @@ export default function AiVaultPanel({
             scanProgressShown={stripProgress !== null}
             sessionsCount={searching ? filteredSessions.length : sessions.length}
             filteredSessionsCount={filteredSessions.length}
-            noAgentsSelected={agents.length === 0}
+            hiddenBySubagentFilter={hiddenBySubagentFilter}
+            noAgentsSelected={view.agents.length === 0}
             error={error}
             vaultScope={scope}
             buildResumeStartup={launchActions.buildResumeStartup}
@@ -399,8 +395,8 @@ export default function AiVaultPanel({
             loaded={sessions.length + (scanResult?.hiddenRowCount ?? 0)}
             loadedSessionLimit={loadedSessionLimit}
             loading={loading}
-            sessionLimit={sessionLimit}
-            onSessionLimitChange={setSessionLimit}
+            sessionLimit={view.sessionLimit}
+            onSessionLimitChange={view.setSessionLimit}
           />
         )}
       </AiVaultPanelSearch>

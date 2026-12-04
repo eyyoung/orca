@@ -41,6 +41,8 @@ type ParserSessionOptions = {
   signal?: AbortSignal
   executionHostId?: ExecutionHostId
   executionHostPlatform?: NodeJS.Platform | null
+  /** Subagent readers explicitly parse sidechain transcripts under `<session>/subagents/`. */
+  allowSidechain?: boolean
 }
 
 export type ClaudeSessionParseState = {
@@ -49,6 +51,8 @@ export type ClaudeSessionParseState = {
   generatedTitle: string | null
   firstUserTitle: string | null
   afterLocalCommandCaveat: boolean
+  sawSidechainTurn: boolean
+  sawNonSidechainTurn: boolean
 }
 
 export function createClaudeSessionParseState(
@@ -65,7 +69,9 @@ export function createClaudeSessionParseState(
     metaTitle: null,
     generatedTitle: null,
     firstUserTitle: null,
-    afterLocalCommandCaveat: false
+    afterLocalCommandCaveat: false,
+    sawSidechainTurn: false,
+    sawNonSidechainTurn: false
   }
 }
 
@@ -73,14 +79,11 @@ export function cloneClaudeSessionParseState(
   state: ClaudeSessionParseState
 ): ClaudeSessionParseState {
   return {
+    ...state,
     accumulator: {
       ...state.accumulator,
       previewMessages: [...state.accumulator.previewMessages]
-    },
-    metaTitle: state.metaTitle,
-    generatedTitle: state.generatedTitle,
-    firstUserTitle: state.firstUserTitle,
-    afterLocalCommandCaveat: state.afterLocalCommandCaveat
+    }
   }
 }
 
@@ -98,6 +101,7 @@ const CLAUDE_RECORD_FIELDS: ReadonlySet<string> = new Set([
   'content',
   'lastPrompt',
   'isMeta',
+  'isSidechain',
   'message'
 ])
 
@@ -173,6 +177,14 @@ export function consumeClaudeSessionRecord(
     return
   }
 
+  if (record.type === 'user' || record.type === 'assistant') {
+    if (record.isSidechain === true) {
+      state.sawSidechainTurn = true
+    } else {
+      state.sawNonSidechainTurn = true
+    }
+  }
+
   if (record.type === 'user') {
     accumulator.messageCount++
     const title = extractMessageText(record.message)
@@ -217,6 +229,9 @@ export async function finalizeClaudeSessionParseState(
   platform: NodeJS.Platform,
   options: ParserSessionOptions = {}
 ): Promise<AiVaultSession | null> {
+  if (!options.allowSidechain && state.sawSidechainTurn && !state.sawNonSidechainTurn) {
+    return null
+  }
   // Detach previews so later appends cannot mutate a published session.
   const snapshot = cloneClaudeSessionParseState(state)
   // Explicit custom titles win, then generated names, real prompts and injected-context fallbacks.
@@ -260,13 +275,14 @@ function claudeResumeStateFromParseState(
 export async function parseClaudeSessionFile(
   file: FileWithMtime,
   platform: NodeJS.Platform = process.platform,
-  messages?: TranscriptMessageSink
+  messages?: TranscriptMessageSink,
+  options?: ParserSessionOptions
 ): Promise<AiVaultSession | null> {
   const lines = createInterface({
     input: openTranscriptReadStream(file.path, { encoding: 'utf-8' }, 'scan'),
     crlfDelay: Infinity
   })
-  return parseClaudeSessionLines({ file, lines, platform, messages })
+  return parseClaudeSessionLines({ file, lines, platform, messages, options })
 }
 
 export async function parseClaudeSessionContent(

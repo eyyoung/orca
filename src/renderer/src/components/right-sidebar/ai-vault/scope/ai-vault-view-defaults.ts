@@ -12,6 +12,7 @@ import {
 
 // Share the default across initial state, adjustment count, and Reset view so they cannot diverge.
 export const DEFAULT_AI_VAULT_HIDE_EMPTY_SESSIONS = false
+export const DEFAULT_AI_VAULT_SHOW_SUBAGENT_SESSIONS = false
 export const DEFAULT_AI_VAULT_SORT: AiVaultSort = 'updated'
 export const DEFAULT_AI_VAULT_SEARCH_SORT: AiVaultSearchSort = 'relevance'
 export const DEFAULT_AI_VAULT_GROUP: AiVaultGroup = 'none'
@@ -21,14 +22,18 @@ export function countAiVaultViewAdjustments(options: {
   agents: readonly AiVaultAgent[]
   group: AiVaultGroup
   hideEmptySessions: boolean
+  showSubagentSessions?: boolean
   sessionLimit: AiVaultSessionLimit
 }): number {
   // Agent swaps preserve length but still deviate from the all-enabled default.
   const allAgentsEnabled = AI_VAULT_AGENTS.every((agent) => options.agents.includes(agent))
+  const showSubagentSessions =
+    options.showSubagentSessions ?? DEFAULT_AI_VAULT_SHOW_SUBAGENT_SESSIONS
   return (
     (allAgentsEnabled ? 0 : 1) +
     (options.group === DEFAULT_AI_VAULT_GROUP ? 0 : 1) +
     (options.hideEmptySessions === DEFAULT_AI_VAULT_HIDE_EMPTY_SESSIONS ? 0 : 1) +
+    (showSubagentSessions === DEFAULT_AI_VAULT_SHOW_SUBAGENT_SESSIONS ? 0 : 1) +
     (options.sessionLimit === DEFAULT_AI_VAULT_SESSION_LIMIT ? 0 : 1)
   )
 }

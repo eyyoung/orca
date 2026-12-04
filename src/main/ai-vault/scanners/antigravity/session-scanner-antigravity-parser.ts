@@ -16,8 +16,10 @@ import { throwIfAiVaultScanCancelled } from '../../scan-lifecycle/ai-vault-scan-
 import type { AiVaultSession } from '../../../../shared/ai-vault/contracts/ai-vault-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import {
-  accumulatorFoldResumeState,
+  accumulatorSessionIdentity,
+  cloneSessionAccumulator,
   createAccumulator,
+  finalizeSession,
   timestampIso,
   updateTimeline
 } from '../../parsing/session-scanner-accumulator'
@@ -117,6 +119,11 @@ export async function parseAntigravitySessionContent(
   })
 }
 
+type AntigravitySessionParseState = {
+  accumulator: SessionAccumulator
+  hasUserMessage: boolean
+}
+
 export function createAntigravitySessionResumeState(
   file: FileWithMtime,
   messages?: TranscriptMessageSink
@@ -124,11 +131,38 @@ export function createAntigravitySessionResumeState(
   const sessionId = antigravityConversationIdFromTranscriptPath(file.path) ?? ''
   // Transcripts lack cwd/model; enrich cwd conservatively from history rather than unstable binary stores.
   // Transcript-derived titles come from the opening prompt; named titles come from conversation_metadata.json.
-  return accumulatorFoldResumeState(
-    createAccumulator({ agent: 'antigravity', file, sessionId, messages }),
-    consumeAntigravityRecordLine,
-    'fallback'
-  )
+  return antigravityResumeStateFromParseState({
+    accumulator: createAccumulator({ agent: 'antigravity', file, sessionId, messages }),
+    hasUserMessage: false
+  })
+}
+
+function antigravityResumeStateFromParseState(
+  state: AntigravitySessionParseState
+): ResumableSessionParseState {
+  return {
+    consumeLine: (line) => consumeAntigravityRecordLine(state, line),
+    identity: () => accumulatorSessionIdentity(state.accumulator),
+    clone: () =>
+      antigravityResumeStateFromParseState({
+        accumulator: cloneSessionAccumulator(state.accumulator),
+        hasUserMessage: state.hasUserMessage
+      }),
+    touchFile: (file) => {
+      state.accumulator.modifiedAt = file.modifiedAt
+    },
+    finalize: (platform, options) => {
+      const snapshot = cloneSessionAccumulator(state.accumulator)
+      // Pure system/model transcripts with zero user turns are internal subagents unless workspace metadata proves otherwise.
+      const automationKind =
+        snapshot.messageCount > 0 && !state.hasUserMessage ? 'subagent' : undefined
+      return finalizeSession(snapshot, platform, {
+        ...options,
+        titleKind: 'fallback',
+        ...(automationKind ? { automationKind } : {})
+      })
+    }
+  }
 }
 
 async function parseAntigravitySessionLines(args: {
@@ -145,7 +179,7 @@ async function parseAntigravitySessionLines(args: {
   return state.finalize(args.platform, args.options)
 }
 
-function consumeAntigravityRecordLine(accumulator: SessionAccumulator, line: string): void {
+function consumeAntigravityRecordLine(state: AntigravitySessionParseState, line: string): void {
   if (Buffer.byteLength(line) > MAX_SESSION_TRANSCRIPT_RECORD_BYTES) {
     return
   }
@@ -154,6 +188,7 @@ function consumeAntigravityRecordLine(accumulator: SessionAccumulator, line: str
     return
   }
 
+  const { accumulator } = state
   updateTimeline(accumulator, record.created_at)
   const source = extractString(record.source)
   const type = extractString(record.type)
@@ -167,6 +202,7 @@ function consumeAntigravityRecordLine(accumulator: SessionAccumulator, line: str
     if (!request) {
       return
     }
+    state.hasUserMessage = true
     accumulator.messageCount++
     if (accumulator.antigravityOpeningPrompt === undefined) {
       const hash = antigravityHistoryPromptHash(request)

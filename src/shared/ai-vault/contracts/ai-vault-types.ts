@@ -114,6 +114,9 @@ export type AiVaultSessionSubagentInfo = {
 /** Where a title came from: the session's own name (a rename or provider-generated), or a stand-in such as its first prompt. */
 export type AiVaultSessionTitleKind = 'named' | 'fallback'
 
+export const AI_VAULT_SESSION_AUTOMATION_KINDS = ['subagent', 'worker', 'bot_background'] as const
+export type AiVaultSessionAutomationKind = (typeof AI_VAULT_SESSION_AUTOMATION_KINDS)[number]
+
 export type AiVaultSession = {
   /** Recorded account home; null proves System default, absent means unknown. */
   accountHome?: AgentSessionAccountHome | null
@@ -155,6 +158,8 @@ export type AiVaultSession = {
   subagentTranscriptCount: number
   resumeCommand: string
   subagent: AiVaultSessionSubagentInfo | null
+  /** Non-interactive subagent, Orca worker, or bot background run; absent on user sessions and older hosts. */
+  automationKind?: AiVaultSessionAutomationKind | null
   /** Present only when the negotiated client can open the native structured owner. */
   structuredSession?: {
     sessionId: string

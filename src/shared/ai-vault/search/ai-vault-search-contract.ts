@@ -5,7 +5,8 @@ import { AiVaultSessionAccountHomeSchema } from '../contracts/ai-vault-session-a
 import {
   AI_VAULT_AGENTS,
   AI_VAULT_SCOPE_PATHS_MAX_COUNT,
-  AI_VAULT_SEARCH_SORTS
+  AI_VAULT_SEARCH_SORTS,
+  AI_VAULT_SESSION_AUTOMATION_KINDS
 } from '../contracts/ai-vault-types'
 import { AiVaultSearchScopeIdentitySchema } from './ai-vault-search-scope'
 
@@ -87,7 +88,12 @@ export const AiVaultSearchHitSchema = lazyZodSchema(() =>
       /** The native chat owning this transcript, from the indexing host; older hosts omit it. */
       structuredSession: z
         .object({ sessionId: z.string().min(1).max(512), workspaceId: z.string().min(1).max(512) })
+        .optional(),
+      automationKind: z
+        .enum(AI_VAULT_SESSION_AUTOMATION_KINDS)
+        .nullable()
         .optional()
+        .catch(undefined)
     })
     .refine((hit) => hit.source.presence === 'present' || hit.resumeCommand === undefined, {
       message: 'Only present sources may have a resume command'

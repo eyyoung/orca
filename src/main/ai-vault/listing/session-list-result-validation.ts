@@ -4,6 +4,7 @@ import { AiVaultSessionAccountHomeSchema } from '../../../shared/ai-vault/contra
 import {
   AI_VAULT_AGENTS,
   AI_VAULT_SCOPE_PATHS_MAX_COUNT,
+  AI_VAULT_SESSION_AUTOMATION_KINDS,
   type AiVaultAgent,
   type AiVaultListResult,
   type AiVaultScanIssue,
@@ -87,6 +88,12 @@ const aiVaultSessionSchema = lazyZodSchema(() =>
     queuedMessageCount: z.number().default(0),
     subagentTranscriptCount: z.number().default(0),
     resumeCommand: z.string(),
+    // Unknown/future kinds degrade to undefined rather than dropping the session row.
+    automationKind: z
+      .enum(AI_VAULT_SESSION_AUTOMATION_KINDS)
+      .nullable()
+      .optional()
+      .catch(undefined),
     structuredSession: z
       .object({
         sessionId: z.string().min(1).max(512),

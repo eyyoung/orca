@@ -19,6 +19,9 @@ export const TIDY_UP_EVERY_LABELS: Record<TidyUpEvery, string> = {
  *  catches up once it is awake, until the next night starts. */
 export const TIDY_UP_HOURS = { from: 3, until: 8 } as const
 
+/** How every tidy-up's prompt opens; older tidy-ups are known by it. */
+export const TIDY_UP_PROMPT_OPENING = 'Tidy-up: tidy your memory'
+
 export const BotTidyUpSchema = lazyZodSchema(() =>
   z.object({
     on: z.boolean(),

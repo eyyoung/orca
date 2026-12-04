@@ -46,7 +46,7 @@ export async function parseOpenCodeSessionFile(
     await waitForAiVaultScan(wslGatedReadFile(file.path, 'utf-8', 'scan', signal), signal)
   )
   const record = asRecord(parsed)
-  if (!record) {
+  if (!record || extractString(record.parentID) || extractString(record.parent_id)) {
     return null
   }
   const sessionId = extractString(record.id) ?? sessionIdFromFileName(file.path)

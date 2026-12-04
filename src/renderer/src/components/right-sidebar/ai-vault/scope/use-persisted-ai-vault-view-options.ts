@@ -83,11 +83,13 @@ export function usePersistedAiVaultViewOptions(localAgents?: readonly AiVaultAge
   searchSort: AiVaultSearchSort
   group: AiVaultGroup
   hideEmptySessions: boolean
+  showSubagentSessions: boolean
   sessionLimit: AiVaultSessionLimit
   setSort: (sort: AiVaultSort) => void
   setSearchSort: (sort: AiVaultSearchSort) => void
   setGroup: (group: AiVaultGroup) => void
   setHideEmptySessions: (hide: boolean) => void
+  setShowSubagentSessions: (show: boolean) => void
   setSessionLimit: (limit: AiVaultSessionLimit) => void
   setAgentEnabled: (agent: AiVaultAgent, enabled: boolean) => void
   setAllAgentsEnabled: (enabled: boolean) => void
@@ -119,6 +121,15 @@ export function usePersistedAiVaultViewOptions(localAgents?: readonly AiVaultAge
         current.hideEmptySessions === hideEmptySessions
           ? current
           : { ...current, hideEmptySessions }
+      ),
+    []
+  )
+  const setShowSubagentSessions = useCallback(
+    (showSubagentSessions: boolean) =>
+      updateOptions((current) =>
+        current.showSubagentSessions === showSubagentSessions
+          ? current
+          : { ...current, showSubagentSessions }
       ),
     []
   )
@@ -170,11 +181,13 @@ export function usePersistedAiVaultViewOptions(localAgents?: readonly AiVaultAge
     searchSort: options.searchSort,
     group: options.group,
     hideEmptySessions: options.hideEmptySessions,
+    showSubagentSessions: options.showSubagentSessions,
     sessionLimit: options.sessionLimit,
     setSort,
     setSearchSort,
     setGroup,
     setHideEmptySessions,
+    setShowSubagentSessions,
     setSessionLimit,
     setAgentEnabled,
     setAllAgentsEnabled,

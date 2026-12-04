@@ -26,6 +26,7 @@ type AiVaultPanelHeaderProps = {
   agents: readonly AiVaultAgent[]
   group: AiVaultGroup
   hideEmptySessions: boolean
+  showSubagentSessions?: boolean
   sessionLimit: AiVaultSessionLimit
   adjustmentCount: number
   searchInputRef?: Ref<HTMLInputElement>
@@ -40,6 +41,7 @@ type AiVaultPanelHeaderProps = {
   onGroupChange: (group: AiVaultGroup) => void
   /** Omitted when the list ignores the empty-session setting. */
   onHideEmptySessionsChange?: (hideEmptySessions: boolean) => void
+  onShowSubagentSessionsChange?: (showSubagentSessions: boolean) => void
   onSessionLimitChange: (limit: AiVaultSessionLimit) => void
   onReset: () => void
   onRefresh: () => void
@@ -58,6 +60,7 @@ export function AiVaultPanelHeader({
   agents,
   group,
   hideEmptySessions,
+  showSubagentSessions,
   sessionLimit,
   adjustmentCount,
   searchInputRef,
@@ -70,6 +73,7 @@ export function AiVaultPanelHeader({
   onAllAgentsEnabledChange,
   onGroupChange,
   onHideEmptySessionsChange,
+  onShowSubagentSessionsChange,
   onSessionLimitChange,
   onReset,
   onRefresh
@@ -111,12 +115,14 @@ export function AiVaultPanelHeader({
             agents={agents}
             group={group}
             hideEmptySessions={hideEmptySessions}
+            showSubagentSessions={showSubagentSessions}
             sessionLimit={sessionLimit}
             adjustmentCount={adjustmentCount}
             onAgentEnabledChange={onAgentEnabledChange}
             onAllAgentsEnabledChange={onAllAgentsEnabledChange}
             onGroupChange={onGroupChange}
             onHideEmptySessionsChange={onHideEmptySessionsChange}
+            onShowSubagentSessionsChange={onShowSubagentSessionsChange}
             onSessionLimitChange={onSessionLimitChange}
             onReset={onReset}
           />

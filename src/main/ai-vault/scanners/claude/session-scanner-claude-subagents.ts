@@ -137,7 +137,9 @@ async function parseSubagentTranscript(args: {
         mtimeMs: fileStat.mtimeMs,
         modifiedAt: fileStat.mtime.toISOString()
       },
-      args.platform
+      args.platform,
+      undefined,
+      { allowSidechain: true }
     )
     if (!session) {
       return null

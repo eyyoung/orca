@@ -4,8 +4,8 @@ import {
   type AiVaultSession
 } from '../../../../shared/ai-vault/contracts/ai-vault-types'
 import { buildOrcaJournalSessionPath } from '../../../../shared/ai-vault/session-display/orca-journal-session-path'
+import { classifyAiVaultOpeningPromptAutomation } from '../../../../shared/ai-vault/session-display/ai-vault-session-automation'
 import { extractString } from '../../../../shared/text/trimmed-string'
-import type SyncDatabase from '../../../sqlite/sync-database'
 import { tableExists } from '../../../opencode-usage/schema-helpers'
 import { asRecord } from '../../parsing/session-record-fields'
 import {
@@ -22,11 +22,12 @@ import {
   OPENCODE_CAPTURE_RECORD_LIMIT
 } from '../opencode/sqlite/opencode-transcript-capture-limits'
 import { readOpenCodeDatabase } from '../opencode/sqlite/session-scanner-opencode-sqlite-open'
-import type {
-  DecodedSessionBlock,
-  DecodedSessionMessage
-} from '../../transcripts/session-decoded-message'
 import type { TranscriptMessageSink } from '../../transcripts/session-transcript-consumers'
+import {
+  decodedTextParts,
+  decodeStoredJournalMessage,
+  type DecodedOrcaJournalRow
+} from './orca-journal-message-decode'
 import {
   resolveOrcaJournalRecordCwd,
   type OrcaJournalCaptureValue
@@ -35,67 +36,6 @@ import {
 const PREVIEW_TURNS = 12
 const VISIBLE_MESSAGE_WHERE =
   "session_id = ? AND epoch = ? AND hidden = 0 AND root = 1 AND kind = 'message' AND message_role IN ('user', 'assistant')"
-
-function decodeStoredJournalMessage(
-  db: SyncDatabase,
-  hasTailTable: boolean,
-  orcaSessionId: string,
-  epoch: string,
-  raw: unknown
-): DecodedSessionMessage | null {
-  if (typeof raw !== 'string') {
-    return null
-  }
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(raw)
-  } catch {
-    return null
-  }
-  const record = asRecord(parsed)
-  const body = record ? asRecord(record.body) : null
-  if (
-    !record ||
-    !body ||
-    typeof record.itemId !== 'string' ||
-    typeof record.revision !== 'number' ||
-    typeof record.observedAt !== 'number' ||
-    body.kind !== 'message' ||
-    (body.role !== 'user' && body.role !== 'assistant') ||
-    !Array.isArray(body.blocks)
-  ) {
-    return null
-  }
-  const texts: string[] = []
-  for (const entry of body.blocks) {
-    const block = asRecord(entry)
-    if (block?.type === 'text' && typeof block.text === 'string') {
-      texts.push(block.text)
-    }
-  }
-  if (hasTailTable && body.role === 'assistant' && texts.length === 1) {
-    const tailRows = db
-      .prepare(
-        `SELECT text FROM journal_text_tail
-         WHERE session_id = ? AND epoch = ? AND item_id = ? AND seq > ? ORDER BY seq ASC`
-      )
-      .all(orcaSessionId, epoch, record.itemId, record.revision)
-    const suffix = tailRows.map((row) => String(asRecord(row)?.text ?? '')).join('')
-    if (suffix) {
-      texts[0] = `${texts[0]}${suffix}`
-    }
-  }
-  const blocks: DecodedSessionBlock[] = texts
-    .filter((text) => text.length > 0)
-    .map((text) => ({ kind: 'text', text }))
-  return blocks.length > 0
-    ? { role: body.role, blocks, timestamp: timestampIso(record.observedAt) }
-    : null
-}
-
-function decodedTextParts(message: DecodedSessionMessage): string[] {
-  return message.blocks.flatMap((block) => (block.kind === 'text' ? [block.text] : []))
-}
 
 function readOrcaJournalSessionSync(args: {
   dbPath: string
@@ -194,7 +134,7 @@ function readOrcaJournalSessionSync(args: {
       accumulator.messageCount = includeAll ? 0 : messageCount
 
       const hasTailTable = tableExists(db, 'journal_text_tail')
-      const decodeRow = (payloadJson: unknown): DecodedSessionMessage | null =>
+      const decodeRow = (payloadJson: unknown): DecodedOrcaJournalRow | null =>
         decodeStoredJournalMessage(db, hasTailTable, args.orcaSessionId, epoch, payloadJson)
 
       if (includeAll) {
@@ -215,33 +155,46 @@ function readOrcaJournalSessionSync(args: {
             continue
           }
           accumulator.messageCount += 1
-          if (decoded.role === 'user' && !accumulator.title) {
-            accumulator.title = normalizeTitleText(decodedTextParts(decoded).join('\n'))
+          if (decoded.message.role === 'user') {
+            if (!accumulator.openingUserMessageChecked && decoded.isOrchestrationTask) {
+              accumulator.automationKind = 'worker'
+            }
+            if (!accumulator.title) {
+              accumulator.title = normalizeTitleText(decodedTextParts(decoded.message).join('\n'))
+            }
           }
-          addDecodedSessionMessage(accumulator, decoded)
+          addDecodedSessionMessage(accumulator, decoded.message)
         }
       } else {
         const fullPrompt = args.fullFirstUserPrompt === true
-        if (!accumulator.title || fullPrompt) {
-          const userRows = db
-            .prepare(
-              `SELECT payload_json FROM journal_items
-               WHERE session_id = ? AND epoch = ? AND hidden = 0 AND root = 1
-                 AND kind = 'message' AND message_role = 'user'
-               ORDER BY sequence ASC, sequence_index ASC, ordinal ASC LIMIT 5`
+        const userRows = db
+          .prepare(
+            `SELECT payload_json FROM journal_items
+             WHERE session_id = ? AND epoch = ? AND hidden = 0 AND root = 1
+               AND kind = 'message' AND message_role = 'user'
+             ORDER BY sequence ASC, sequence_index ASC, ordinal ASC LIMIT 5`
+          )
+          .all(args.orcaSessionId, epoch)
+        for (const row of userRows) {
+          const decoded = decodeRow(asRecord(row)?.payload_json)
+          if (!decoded) {
+            continue
+          }
+          if (decoded.isOrchestrationTask) {
+            accumulator.automationKind = 'worker'
+          }
+          const parts = decodedTextParts(decoded.message)
+          if (parts.some((part) => part.trim())) {
+            const joined = parts.join('\n')
+            accumulator.automationKind ??= classifyAiVaultOpeningPromptAutomation(
+              joined,
+              accumulator.title
             )
-            .all(args.orcaSessionId, epoch)
-          for (const row of userRows) {
-            const decoded = decodeRow(asRecord(row)?.payload_json)
-            const parts = decoded ? decodedTextParts(decoded) : []
-            if (parts.some((part) => part.trim())) {
-              const joined = parts.join('\n')
-              accumulator.title ??= normalizeTitleText(joined)
-              if (fullPrompt) {
-                accumulator.firstUserPrompt = extractFullFirstUserPromptText(joined)
-              }
-              break
+            accumulator.title ??= normalizeTitleText(joined)
+            if (fullPrompt) {
+              accumulator.firstUserPrompt = extractFullFirstUserPromptText(joined)
             }
+            break
           }
         }
         const tailRows = db
@@ -256,7 +209,7 @@ function readOrcaJournalSessionSync(args: {
         for (const row of tailRows.toReversed()) {
           const decoded = decodeRow(asRecord(row)?.payload_json)
           if (decoded) {
-            addDecodedSessionMessage(accumulator, decoded, { seedFirstUserPrompt: false })
+            addDecodedSessionMessage(accumulator, decoded.message, { seedFirstUserPrompt: false })
           }
         }
       }

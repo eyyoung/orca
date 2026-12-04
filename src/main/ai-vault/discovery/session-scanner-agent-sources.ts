@@ -27,7 +27,10 @@ import {
   wslHomeSessionDirs
 } from './session-scanner-roots'
 import { isClaudeProjectBucketDirectory } from '../scanners/claude/claude-project-dir-encoding'
-import { SUBAGENT_DIR_NAME } from '../scanners/claude/session-scanner-subagent-transcripts'
+import {
+  SUBAGENT_DIR_NAME,
+  SUBAGENT_TRANSCRIPT_PREFIX
+} from '../scanners/claude/session-scanner-subagent-transcripts'
 import type { AiVaultScanOptions, FileWithMtime } from '../session-scanner-types'
 import { ANTIGRAVITY_SESSION_SOURCE } from '../scanners/antigravity/session-scanner-antigravity-sources'
 import {
@@ -88,6 +91,8 @@ export const AI_VAULT_AGENT_SOURCES: AiVaultAgentSourceTable = {
         claudeProfileProjectsDirs: options.claudeProfileProjectsDirs
       }),
     extensions: ['.jsonl'],
+    // Legacy flat Claude subagent transcripts sit in the bucket as `agent-*.jsonl`.
+    filePredicate: (filePath) => !basename(filePath).startsWith(SUBAGENT_TRANSCRIPT_PREFIX),
     // Subagent transcripts are read under their parent instead of duplicating History rows.
     directoryPredicate: isClaudeProjectBucketDirectory,
     // Account homes link their projects folder to the user's shared one.
@@ -140,7 +145,14 @@ export const AI_VAULT_AGENT_SOURCES: AiVaultAgentSourceTable = {
         'projects'
       ]),
     extensions: ['.jsonl'],
-    filePredicate: (filePath) => pathSegments(filePath).includes('agent-transcripts'),
+    filePredicate: (filePath) => {
+      const segments = pathSegments(filePath)
+      const transcriptsIndex = segments.indexOf('agent-transcripts')
+      return (
+        transcriptsIndex !== -1 && !segments.slice(transcriptsIndex + 1).includes(SUBAGENT_DIR_NAME)
+      )
+    },
+    directoryPredicate: (name, depth) => depth < 2 || name !== SUBAGENT_DIR_NAME,
     contentDependencyPath: cursorChatMetaPath
   },
   grok: {

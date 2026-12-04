@@ -4,6 +4,7 @@ import type {
   AiVaultSession
 } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
 import type { AiVaultSearchHit } from '../../../../../../shared/ai-vault/search/ai-vault-search-types'
+import { isAutomatedAiVaultSession } from '../../../../../../shared/ai-vault/session-display/ai-vault-session-automation'
 import {
   filterAiVaultSessions,
   groupAiVaultSessions,
@@ -45,6 +46,7 @@ export function useAiVaultPanelSessions(
     sessionProjectById,
     projectLabelByKey,
     hideEmptySessions,
+    showSubagentSessions = false,
     alwaysHideEmptySessions = false,
     searchHits,
     roomRows = KEEP_ROWS
@@ -58,30 +60,44 @@ export function useAiVaultPanelSessions(
 ) {
   // Only the picker's hit filter reads hits; other lists don't recompute on a new hit map.
   const hitEvidence = alwaysHideEmptySessions && mode === 'search-hits' ? searchHits : undefined
-  const filteredSessions = useMemo(() => {
+  const { filteredSessions, hiddenBySubagentFilter } = useMemo(() => {
     const placed = roomRows.place(sessions)
     if (mode === 'search-hits') {
-      const listedHits = hitEvidence
+      const visibleHits = hitEvidence
         ? placed.filter(
             (session) =>
               hitEvidence.get(session.id)?.evidence != null || !isAiVaultSessionEmpty(session)
           )
         : placed
-      return roomRows.fold(listedHits)
+      const listedHits = showSubagentSessions
+        ? visibleHits
+        : visibleHits.filter((session) => !isAutomatedAiVaultSession(session))
+      const folded = roomRows.fold(listedHits)
+      return {
+        filteredSessions: folded,
+        hiddenBySubagentFilter:
+          !showSubagentSessions && folded.length === 0 && visibleHits.length > 0
+      }
     }
-    return roomRows.fold(
-      filterAiVaultSessions(placed, {
-        query,
-        agents,
-        scope,
-        sort,
-        activeWorktreePaths,
-        activeProjectKey,
-        sessionProjectById,
-        projectLabelByKey,
-        hideEmptySessions: alwaysHideEmptySessions || hideEmptySessions
-      })
-    )
+    const baseFilters: AiVaultSessionFilterState = {
+      query,
+      agents,
+      scope,
+      sort,
+      activeWorktreePaths,
+      activeProjectKey,
+      sessionProjectById,
+      projectLabelByKey,
+      hideEmptySessions: alwaysHideEmptySessions || hideEmptySessions,
+      showSubagentSessions
+    }
+    const folded = roomRows.fold(filterAiVaultSessions(placed, baseFilters))
+    const hiddenBySubagentFilter =
+      !showSubagentSessions &&
+      folded.length === 0 &&
+      placed.length > 0 &&
+      filterAiVaultSessions(placed, { ...baseFilters, showSubagentSessions: true }).length > 0
+    return { filteredSessions: folded, hiddenBySubagentFilter }
   }, [
     mode,
     sessions,
@@ -94,6 +110,7 @@ export function useAiVaultPanelSessions(
     sessionProjectById,
     projectLabelByKey,
     hideEmptySessions,
+    showSubagentSessions,
     alwaysHideEmptySessions,
     hitEvidence,
     roomRows
@@ -108,5 +125,5 @@ export function useAiVaultPanelSessions(
         : groupAiVaultSessions(filteredSessions, group, { sessionProjectById, projectLabelByKey }),
     [mode, filteredSessions, group, projectLabelByKey, sessionProjectById]
   )
-  return { filteredSessions, groups }
+  return { filteredSessions, groups, hiddenBySubagentFilter }
 }

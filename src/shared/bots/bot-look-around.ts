@@ -10,6 +10,9 @@ import { startOfLocalDay } from '../automations/scheduling/automation-cron-occur
 /** Only these agents have a place where Orca can hold a run to reads. */
 export const LOOK_AROUND_AGENTS = ['claude', 'codex'] as const satisfies readonly BotAgent[]
 
+/** How every look's prompt opens; older looks are known by it. */
+export const LOOK_AROUND_PROMPT_OPENING = 'Look around: find what is waiting on your owner'
+
 export function lookAroundSupported(agent: string): boolean {
   return LOOK_AROUND_AGENTS.some((entry) => entry === agent)
 }

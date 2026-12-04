@@ -21,6 +21,7 @@ import {
   isAiVaultSessionResumableContent
 } from '../contracts/ai-vault-types'
 import type { ExecutionHostId } from '../../execution-host/execution-host'
+import { isAutomatedAiVaultSession } from './ai-vault-session-automation'
 import { sessionPreviewSearchText } from './ai-vault-session-display'
 
 // Truly empty only: preview-inferred turns and queued/subagent recovery content keep lost conversations visible.
@@ -48,6 +49,8 @@ export type AiVaultSessionFilterState = {
   sessionProjectById?: ReadonlyMap<string, AiVaultSessionProject>
   projectLabelByKey?: ReadonlyMap<string, string>
   hideEmptySessions: boolean
+  /** Absent or false hides subagents, Orca workers, and bot background runs. */
+  showSubagentSessions?: boolean
 }
 
 export type AiVaultSessionGroup = {
@@ -101,6 +104,9 @@ export function filterAiVaultSessions(
       return false
     }
     if (filters.hideEmptySessions && isAiVaultSessionEmpty(session)) {
+      return false
+    }
+    if (!filters.showSubagentSessions && isAutomatedAiVaultSession(session)) {
       return false
     }
     if (filters.scope === 'workspace') {

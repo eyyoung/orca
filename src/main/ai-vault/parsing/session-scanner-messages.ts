@@ -1,4 +1,5 @@
 import type { AiVaultSessionPreviewMessage } from '../../../shared/ai-vault/contracts/ai-vault-types'
+import { classifyAiVaultOpeningPromptAutomation } from '../../../shared/ai-vault/session-display/ai-vault-session-automation'
 import { timestampIso } from './session-scanner-accumulator'
 import {
   extractFullFirstUserPromptText,
@@ -17,6 +18,7 @@ import {
 } from '../transcripts/session-decoded-message'
 
 export const SESSION_PREVIEW_MESSAGE_LIMIT = 5
+const OPENING_AUTOMATION_SCAN_LIMIT = 16_384
 
 type SessionMessageOptions = { seedFirstUserPrompt?: boolean; previewScanLimit?: number }
 
@@ -53,13 +55,26 @@ export function addDecodedSessionMessage(
   options?: SessionMessageOptions
 ): boolean {
   const textParts = message.blocks.flatMap((block) => (block.kind === 'text' ? [block.text] : []))
+  const captureFull = shouldCaptureFullFirstUserPrompt()
   if (
     message.role === 'user' &&
     options?.seedFirstUserPrompt !== false &&
-    !accumulator.firstUserPrompt &&
-    shouldCaptureFullFirstUserPrompt()
+    (!accumulator.openingUserMessageChecked || (captureFull && !accumulator.firstUserPrompt))
   ) {
-    accumulator.firstUserPrompt = extractFullFirstUserPromptText(textParts)
+    const candidateParts = captureFull
+      ? textParts
+      : boundedPreviewTextParts(textParts, OPENING_AUTOMATION_SCAN_LIMIT)
+    const firstPrompt = extractFullFirstUserPromptText(candidateParts)
+    if (firstPrompt) {
+      accumulator.openingUserMessageChecked = true
+      if (captureFull && !accumulator.firstUserPrompt) {
+        accumulator.firstUserPrompt = firstPrompt
+      }
+      accumulator.automationKind ??= classifyAiVaultOpeningPromptAutomation(
+        firstPrompt,
+        accumulator.title
+      )
+    }
   }
   if (accumulator.messages.active) {
     for (const transcript of transcriptMessagesFromDecodedMessage(message)) {

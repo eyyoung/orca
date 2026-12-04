@@ -7,6 +7,7 @@ import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/ag
 import { BOT_MEMORY_INDEX_LINE_CAP } from '../../shared/bot-memory-lines'
 import {
   TIDY_UP_HOURS,
+  TIDY_UP_PROMPT_OPENING,
   botTidyUp,
   type TidyNowRefusal,
   type BotTidyUpSummary,
@@ -334,9 +335,6 @@ export function memoryFilesText(files: readonly TidyUpMemoryFile[]): {
 const block = (name: string, body: string): string => `BEGIN ${name}\n${body}\nEND ${name}`
 
 // Workflow only, never how the bot sounds.
-/** How every tidy-up's prompt opens; older tidy-ups are known by it. */
-export const TIDY_UP_PROMPT_OPENING = 'Tidy-up: tidy your memory'
-
 export function tidyUpPrompt(input: {
   memory: string
   files: readonly TidyUpMemoryFile[]

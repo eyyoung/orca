@@ -225,12 +225,14 @@ export function VaultViewMenu({
   agents,
   group,
   hideEmptySessions,
+  showSubagentSessions = false,
   sessionLimit,
   adjustmentCount,
   onAgentEnabledChange,
   onAllAgentsEnabledChange,
   onGroupChange,
   onHideEmptySessionsChange,
+  onShowSubagentSessionsChange,
   onSessionLimitChange,
   onReset
 }: {
@@ -238,12 +240,14 @@ export function VaultViewMenu({
   agents: readonly AiVaultAgent[]
   group: AiVaultGroup
   hideEmptySessions: boolean
+  showSubagentSessions?: boolean
   sessionLimit: AiVaultSessionLimit
   adjustmentCount: number
   onAgentEnabledChange: (agent: AiVaultAgent, enabled: boolean) => void
   onAllAgentsEnabledChange: (enabled: boolean) => void
   onGroupChange: (group: AiVaultGroup) => void
   onHideEmptySessionsChange?: (hideEmptySessions: boolean) => void
+  onShowSubagentSessionsChange?: (showSubagentSessions: boolean) => void
   onSessionLimitChange: (limit: AiVaultSessionLimit) => void
   onReset: () => void
 }): React.JSX.Element {
@@ -352,25 +356,39 @@ export function VaultViewMenu({
                 {t('auto.components.right.sidebar.AiVaultPanelControls.agent', 'Agent')}
               </DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
-            <DropdownMenuSeparator />
-            {onHideEmptySessionsChange ? (
-              <DropdownMenuCheckboxItem
-                checked={hideEmptySessions}
-                onCheckedChange={(checked) => onHideEmptySessionsChange(checked === true)}
-                onSelect={(event) => event.preventDefault()}
-              >
-                {t(
-                  'auto.components.right.sidebar.AiVaultPanelControls.hideEmptySessions',
-                  'Hide empty sessions'
-                )}
-              </DropdownMenuCheckboxItem>
-            ) : null}
-            <AiVaultSessionLimitMenu
-              sessionLimit={sessionLimit}
-              onSessionLimitChange={onSessionLimitChange}
-            />
           </>
         )}
+        {!searching || onShowSubagentSessionsChange ? <DropdownMenuSeparator /> : null}
+        {!searching && onHideEmptySessionsChange ? (
+          <DropdownMenuCheckboxItem
+            checked={hideEmptySessions}
+            onCheckedChange={(checked) => onHideEmptySessionsChange(checked === true)}
+            onSelect={(event) => event.preventDefault()}
+          >
+            {t(
+              'auto.components.right.sidebar.AiVaultPanelControls.hideEmptySessions',
+              'Hide empty sessions'
+            )}
+          </DropdownMenuCheckboxItem>
+        ) : null}
+        {onShowSubagentSessionsChange ? (
+          <DropdownMenuCheckboxItem
+            checked={showSubagentSessions}
+            onCheckedChange={(checked) => onShowSubagentSessionsChange(checked === true)}
+            onSelect={(event) => event.preventDefault()}
+          >
+            {t(
+              'auto.components.right.sidebar.AiVaultPanelControls.showSubagentSessions',
+              'Show subagents & workers'
+            )}
+          </DropdownMenuCheckboxItem>
+        ) : null}
+        {!searching ? (
+          <AiVaultSessionLimitMenu
+            sessionLimit={sessionLimit}
+            onSessionLimitChange={onSessionLimitChange}
+          />
+        ) : null}
         {adjustmentCount > 0 ? (
           <>
             <DropdownMenuSeparator />
