@@ -1,11 +1,13 @@
-import { Plus } from 'lucide-react-native'
-import { Fragment, memo, useCallback } from 'react'
-import { View } from 'react-native'
+import { ChevronDown, ChevronRight, Plus } from 'lucide-react-native'
+import { Fragment, memo, useCallback, useState } from 'react'
+import { Pressable, Text, View } from 'react-native'
 import { ListRow } from '../components/list/ListGroup'
+import type { HostCatalogEntry } from '../host-catalog/host-profile'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
+import { pressedStyle, spacing, type } from '../theme/mobile-theme'
+import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import type { ConnectionState } from '../transport/connection/connection-state'
-import type { HostCatalogEntry } from '../host-catalog/host-profile'
 import type { HostWorktreeInfo } from '../worktree/catalog/home-worktree-info'
 import {
   classifyHomeHostConnection,
@@ -14,11 +16,12 @@ import {
 import { homeListStylesSheet } from './home-list-styles'
 import { MobileHomeDesktopRow } from './MobileHomeDesktopRow'
 import { MobileHomeSectionHeading } from './MobileHomeSectionHeading'
-import { useThemedStyles } from '../theme/themed-styles'
 
 type MobileHomeHostListProps = {
   autoConnectHostIds: string[]
   first: boolean
+  collapsible?: boolean
+  defaultCollapsed?: boolean
   hostAttempts: Record<string, number>
   hostLastConnected: Record<string, number | null>
   hostConnections: HomeHostConnections
@@ -32,42 +35,79 @@ type MobileHomeHostListProps = {
   onPairDesktop: () => void
 }
 
-/** Home's Computers section: one row per paired computer, then "Pair a computer". */
+/** Home's Computers section: one row per paired computer, then "Pair a computer"; optionally collapsible. */
 export function MobileHomeHostList(props: MobileHomeHostListProps) {
   const t = useMobileTranslation()
   const colors = useMobileColors()
   const homeListStyles = useThemedStyles(homeListStylesSheet)
+  const styles = useThemedStyles(stylesSheet)
+  const [expanded, setExpanded] = useState(() => !props.defaultCollapsed)
+  const onlineCount = props.hosts.filter((host) => props.hostStates[host.id] === 'connected').length
+  const showRows = !props.collapsible || expanded
+
   return (
     <>
-      <MobileHomeSectionHeading
-        title={t('home.listHeader.computersHeading', 'Computers')}
-        first={props.first}
-      />
-      <View style={homeListStyles.group}>
-        {props.hosts.map((host) => (
-          <Fragment key={host.id}>
-            <MobileHomeHostRow
-              item={host}
-              autoConnectHostIds={props.autoConnectHostIds}
-              hostAttempts={props.hostAttempts}
-              hostLastConnected={props.hostLastConnected}
-              hostConnections={props.hostConnections}
-              hostStates={props.hostStates}
-              needsYou={props.needsYouByHost[host.id] ?? 0}
-              worktreeInfo={props.worktreeInfo}
-              onOpen={props.onOpen}
-              onOpenActions={props.onOpenActions}
-            />
-            <View style={homeListStyles.separator} />
-          </Fragment>
-        ))}
-        <ListRow
-          title={t('home.computers.pairComputer', 'Pair a computer')}
-          accent
-          leading={<Plus size={18} color={colors.accentBlue} />}
-          onPress={props.onPairDesktop}
+      {props.collapsible ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          onPress={() => setExpanded((open) => !open)}
+          style={({ pressed }) => [
+            styles.collapsibleHeader,
+            !props.first && styles.headerTop,
+            pressed && pressedStyle
+          ]}
+        >
+          <View style={styles.collapsibleLeft}>
+            {expanded ? (
+              <ChevronDown size={14} color={colors.textSecondary} />
+            ) : (
+              <ChevronRight size={14} color={colors.textSecondary} />
+            )}
+            <Text style={styles.headerTitle}>
+              {t('home.listHeader.computersHeading', 'Computers')}
+            </Text>
+          </View>
+          <Text style={styles.headerSummary}>
+            {t('home.computers.onlineSummary', '{{online}} of {{total}} online', {
+              online: onlineCount,
+              total: props.hosts.length
+            })}
+          </Text>
+        </Pressable>
+      ) : (
+        <MobileHomeSectionHeading
+          title={t('home.listHeader.computersHeading', 'Computers')}
+          first={props.first}
         />
-      </View>
+      )}
+      {showRows ? (
+        <View style={homeListStyles.group}>
+          {props.hosts.map((host) => (
+            <Fragment key={host.id}>
+              <MobileHomeHostRow
+                item={host}
+                autoConnectHostIds={props.autoConnectHostIds}
+                hostAttempts={props.hostAttempts}
+                hostLastConnected={props.hostLastConnected}
+                hostConnections={props.hostConnections}
+                hostStates={props.hostStates}
+                needsYou={props.needsYouByHost[host.id] ?? 0}
+                worktreeInfo={props.worktreeInfo}
+                onOpen={props.onOpen}
+                onOpenActions={props.onOpenActions}
+              />
+              <View style={homeListStyles.separator} />
+            </Fragment>
+          ))}
+          <ListRow
+            title={t('home.computers.pairComputer', 'Pair a computer')}
+            accent
+            leading={<Plus size={18} color={colors.accentBlue} />}
+            onPress={props.onPairDesktop}
+          />
+        </View>
+      ) : null}
     </>
   )
 }
@@ -106,3 +146,21 @@ const MobileHomeHostRow = memo(function MobileHomeHostRow(props: MobileHomeHostR
     />
   )
 })
+
+const stylesSheet = themedStyleSheet((colors) => ({
+  headerTop: { marginTop: spacing.lg },
+  collapsibleHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.xs
+  },
+  collapsibleLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  headerTitle: { ...type.sectionHeader, color: colors.textSecondary },
+  headerSummary: {
+    ...type.footnote,
+    color: colors.textMuted,
+    fontVariant: ['tabular-nums']
+  }
+}))

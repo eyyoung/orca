@@ -929,10 +929,61 @@
       "filterPausedLabel": "Show paused bots",
       "clearSearchAndFilters": "Clear search and filters",
       "newGroupOn": "New group on",
-      "new": "New bot or group"
+      "new": "New bot or group",
+      "hideExtra": "Hide quiet bots",
+      "showMore": "Show {{count}} more bots",
+      "activeChatsCount": "{{count}} chats"
     },
     "computers": {
-      "pairComputer": "Pair a computer"
+      "pairComputer": "Pair a computer",
+      "onlineSummary": "{{online}} of {{total}} online",
+      "drawerButton": "Computers, {{online}} of {{total}} online"
+    },
+    "quickSession": {
+      "title": "New session",
+      "agentLabel": "Agent",
+      "surfaceChat": "Chat",
+      "surfaceCli": "CLI",
+      "blankTerminal": "Terminal",
+      "hostLabel": "Computer",
+      "projectLabel": "Project",
+      "searchProjects": "Filter projects",
+      "loadingProjects": "Loading projects…",
+      "noProjects": "No projects found on this computer.",
+      "newWorktreeToggle": "New worktree",
+      "newWorktreeHint": "Create an isolated Git branch instead of opening the main checkout.",
+      "promptLabel": "Initial prompt (optional)",
+      "promptPlaceholder": "Ask the agent to do something…",
+      "starting": "Starting…",
+      "startAction": "Start session"
+    },
+    "sessions": {
+      "filterAllHosts": "All",
+      "searchPlaceholder": "Search sessions",
+      "clearSearch": "Clear search",
+      "filterUnread": "Unread",
+      "filterWorkers": "Workers",
+      "filterBots": "Bots",
+      "offlineAge": "Offline · {{age}}",
+      "swipeReopen": "Reopen",
+      "reopenAction": "Reopen session",
+      "swipeDone": "Done",
+      "markDoneAction": "Mark as done",
+      "heading": "Sessions",
+      "toggleFilters": "Filter sessions",
+      "noMatchesTitle": "No matching sessions",
+      "allDoneTitle": "All caught up",
+      "connectingTitle": "Connecting to your computers…",
+      "emptyTitle": "No sessions yet",
+      "clearFilters": "Clear filters",
+      "emptySubtitle": "Tap + to start a session on any connected computer.",
+      "completedHeading": "Completed ({{count}})",
+      "markedDoneOne": "Session marked done",
+      "markedDoneMany": "{{count}} sessions marked done",
+      "undo": "Undo",
+      "reopenedOne": "Session reopened",
+      "reopenedMany": "{{count}} sessions reopened",
+      "markFinishedDone": "Mark finished done"
     }
   },
   "hooks": {
@@ -8744,7 +8795,6 @@
       "showWorkers": "Show worker agents",
       "unreadOnly": "Unread only",
       "markAllRead": "Mark all read",
-      "clearFinished": "Clear finished",
       "more": "More"
     },
     "search": {
@@ -8755,12 +8805,7 @@
       "failed": "Failed",
       "working": "Working",
       "done": "Done",
-      "offline": "Offline",
-      "offlineSeenAgo": "Offline · seen {{ago}} ago",
-      "offlineSeenJustNow": "Offline · seen just now",
-      "seenAgo": "Seen {{ago}} ago",
-      "seenJustNow": "Seen just now",
-      "clear": "Clear"
+      "offline": "Offline"
     },
     "swipe": {
       "read": "Read",

@@ -50,7 +50,7 @@ describe('mobile agentActivity marks RPC allowlist and client events', () => {
     })
 
     const paneKey = 'tab-1:11111111-1111-4111-8111-111111111111'
-    const stamp = Date.now() - 1_000
+    const stamp = 1_700_000_000_000
     const write = await dispatcher.dispatch(
       {
         id: 'req-write',
@@ -204,7 +204,7 @@ describe('mobile agentActivity marks RPC allowlist and client events', () => {
         params: {
           patch: {
             sessionCompletedAtByPaneKey: {
-              'tab-1:22222222-2222-4222-8222-222222222222': Date.now() - 100
+              'tab-1:22222222-2222-4222-8222-222222222222': 1_700_000_001_000
             }
           }
         }

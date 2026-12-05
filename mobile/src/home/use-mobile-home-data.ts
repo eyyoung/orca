@@ -49,6 +49,7 @@ import { useHomeUnreachableHosts } from './use-home-unreachable-hosts'
 import { useMobileHomeHostConnections } from './use-mobile-home-host-connections'
 import { useHomeActiveAgents } from './use-home-active-agents'
 import { useHomeGlobalSessions } from './sessions/use-home-global-sessions'
+import { useHomeSessionTargetFeeds } from './sessions/use-home-session-target-feeds'
 
 export type MobileHomeData = ReturnType<typeof useMobileHomeData>
 
@@ -242,13 +243,7 @@ export function useMobileHomeData() {
   const agentActivity = useAgentActivityWrites(allClients, refetchHostAgents)
   const { pendingActivity } = agentActivity
   const agentList = useMemo<AgentListInput>(
-    () => ({
-      hosts: sortedHosts,
-      hostStates,
-      worktreeInfo,
-      now,
-      pendingActivity
-    }),
+    () => ({ hosts: sortedHosts, hostStates, worktreeInfo, now, pendingActivity }),
     [sortedHosts, hostStates, worktreeInfo, now, pendingActivity]
   )
   const agentsNeedingYou = useMemo(() => selectAgentsNeedingYou(agentList), [agentList])
@@ -287,8 +282,14 @@ export function useMobileHomeData() {
     now,
     subscribed: homeFocused
   }
-  const { bots, botsByHost } = useHomeBots({ ...homeFeedInputs, unreachableHosts })
-  const globalSessions = useHomeGlobalSessions({ ...homeFeedInputs, botsByHost })
+  const targetFeeds = useHomeSessionTargetFeeds(homeFeedInputs)
+  const { bots, botsByHost } = useHomeBots({
+    ...homeFeedInputs,
+    unreachableHosts,
+    relayedWorktreesByTargetKey: targetFeeds.relayedWorktreesByTargetKey,
+    lineageByTargetKey: targetFeeds.lineageByTargetKey
+  })
+  const globalSessions = useHomeGlobalSessions({ ...homeFeedInputs, botsByHost, targetFeeds })
 
   return {
     ...connections,

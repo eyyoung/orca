@@ -2527,10 +2527,61 @@
         "items_other": "{{count}} 個項目"
       },
       "pairComputer": "請先配對電腦，才能在這裡查看其機器人。",
-      "needsNewerOrca": "機器人需要較新版本的 Orca。"
+      "needsNewerOrca": "機器人需要較新版本的 Orca。",
+      "hideExtra": "收合靜默 Bot",
+      "showMore": "展開其餘 {{count}} 個 Bot",
+      "activeChatsCount": "{{count}} 個對話"
     },
     "computers": {
-      "pairComputer": "配對電腦"
+      "pairComputer": "配對電腦",
+      "onlineSummary": "{{online}}/{{total}} 台線上",
+      "drawerButton": "電腦，{{online}}/{{total}} 台線上"
+    },
+    "quickSession": {
+      "title": "新增工作階段",
+      "agentLabel": "代理",
+      "surfaceChat": "對話",
+      "surfaceCli": "CLI",
+      "blankTerminal": "終端機",
+      "hostLabel": "電腦",
+      "projectLabel": "專案",
+      "searchProjects": "篩選專案",
+      "loadingProjects": "正在載入專案…",
+      "noProjects": "此電腦上找不到專案。",
+      "newWorktreeToggle": "新增 Worktree",
+      "newWorktreeHint": "建立獨立的 Git 分支，而非開啟主目錄。",
+      "promptLabel": "首句指令（選填）",
+      "promptPlaceholder": "請代理協助處理…",
+      "starting": "正在啟動…",
+      "startAction": "開始工作階段"
+    },
+    "sessions": {
+      "filterAllHosts": "全部",
+      "searchPlaceholder": "搜尋工作階段",
+      "clearSearch": "清除搜尋",
+      "filterUnread": "未讀",
+      "filterWorkers": "子 Worker",
+      "filterBots": "Bot",
+      "offlineAge": "離線 · {{age}}",
+      "swipeReopen": "重開",
+      "reopenAction": "重新開啟工作階段",
+      "swipeDone": "完成",
+      "markDoneAction": "標記為已完成",
+      "heading": "工作階段",
+      "toggleFilters": "篩選工作階段",
+      "noMatchesTitle": "沒有符合的工作階段",
+      "allDoneTitle": "全部都已完成",
+      "connectingTitle": "正在連線至你的電腦…",
+      "emptyTitle": "尚無工作階段",
+      "clearFilters": "清除篩選",
+      "emptySubtitle": "點按 + 在任一已連線電腦上開始工作階段。",
+      "completedHeading": "已完成 ({{count}})",
+      "markedDoneOne": "已標記工作階段完成",
+      "markedDoneMany": "已將 {{count}} 個工作階段標記為完成",
+      "undo": "復原",
+      "reopenedOne": "已重新開啟工作階段",
+      "reopenedMany": "已重新開啟 {{count}} 個工作階段",
+      "markFinishedDone": "將已結束項目標為完成"
     }
   },
   "hooks": {
@@ -6145,7 +6196,6 @@
       "showWorkers": "顯示工作者",
       "unreadOnly": "僅顯示未讀",
       "markAllRead": "標記全部已讀",
-      "clearFinished": "清除已完成",
       "more": "更多"
     },
     "search": {
@@ -6156,12 +6206,7 @@
       "failed": "失敗",
       "working": "執行中",
       "done": "已完成",
-      "offline": "離線",
-      "offlineSeenAgo": "離線 · 上次確認：{{ago}}前",
-      "offlineSeenJustNow": "離線 · 剛剛在線",
-      "seenAgo": "上次確認：{{ago}}前",
-      "seenJustNow": "剛剛在線",
-      "clear": "清除"
+      "offline": "離線"
     },
     "swipe": {
       "read": "已讀",

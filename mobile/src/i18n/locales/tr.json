@@ -2536,10 +2536,61 @@
         "items_other": "{{count}} öğe"
       },
       "pairComputer": "Botları burada görmek için bir bilgisayarı eşleştirin.",
-      "needsNewerOrca": "Botlar için daha yeni bir sürüm gerekiyor."
+      "needsNewerOrca": "Botlar için daha yeni bir sürüm gerekiyor.",
+      "hideExtra": "Boştaki botları gizle",
+      "showMore": "{{count}} bot daha göster",
+      "activeChatsCount": "{{count}} sohbet"
     },
     "computers": {
-      "pairComputer": "Bir bilgisayar eşleştir"
+      "pairComputer": "Bir bilgisayar eşleştir",
+      "onlineSummary": "{{online}}/{{total}} çevrimiçi",
+      "drawerButton": "Bilgisayarlar, {{online}}/{{total}} çevrimiçi"
+    },
+    "quickSession": {
+      "title": "Yeni oturum",
+      "agentLabel": "Ajan",
+      "surfaceChat": "Sohbet",
+      "surfaceCli": "CLI",
+      "blankTerminal": "Terminal",
+      "hostLabel": "Bilgisayar",
+      "projectLabel": "Proje",
+      "searchProjects": "Projeleri filtrele",
+      "loadingProjects": "Projeler yükleniyor…",
+      "noProjects": "Bu bilgisayarda proje bulunamadı.",
+      "newWorktreeToggle": "Yeni worktree",
+      "newWorktreeHint": "Ana çalışma dizini yerine yalıtılmış bir Git dalı oluşturur.",
+      "promptLabel": "İlk istem (isteğe bağlı)",
+      "promptPlaceholder": "Ajandan bir şey yapmasını isteyin…",
+      "starting": "Başlatılıyor…",
+      "startAction": "Oturumu başlat"
+    },
+    "sessions": {
+      "filterAllHosts": "Tümü",
+      "searchPlaceholder": "Oturumlarda ara",
+      "clearSearch": "Aramayı temizle",
+      "filterUnread": "Okunmamış",
+      "filterWorkers": "Worker’lar",
+      "filterBots": "Botlar",
+      "offlineAge": "Çevrimdışı · {{age}}",
+      "swipeReopen": "Yeniden aç",
+      "reopenAction": "Oturumu yeniden aç",
+      "swipeDone": "Tamam",
+      "markDoneAction": "Tamamlandı olarak işaretle",
+      "heading": "Oturumlar",
+      "toggleFilters": "Oturumları filtrele",
+      "noMatchesTitle": "Eşleşen oturum yok",
+      "allDoneTitle": "Hepsi tamamlandı",
+      "connectingTitle": "Bilgisayarlarınıza bağlanılıyor…",
+      "emptyTitle": "Henüz oturum yok",
+      "clearFilters": "Filtreleri temizle",
+      "emptySubtitle": "Bağlı bir bilgisayarda oturum başlatmak için + düğmesine dokunun.",
+      "completedHeading": "Tamamlananlar ({{count}})",
+      "markedDoneOne": "Oturum tamamlandı olarak işaretlendi",
+      "markedDoneMany": "{{count}} oturum tamamlandı olarak işaretlendi",
+      "undo": "Geri al",
+      "reopenedOne": "Oturum yeniden açıldı",
+      "reopenedMany": "{{count}} oturum yeniden açıldı",
+      "markFinishedDone": "Bitenleri tamamlandı işaretle"
     }
   },
   "hooks": {
@@ -8692,7 +8743,6 @@
       "showWorkers": "Alt ajanları göster",
       "unreadOnly": "Yalnızca okunmamışlar",
       "markAllRead": "Tümünü okundu işaretle",
-      "clearFinished": "Tamamlananları temizle",
       "more": "Daha fazla"
     },
     "search": {
@@ -8703,12 +8753,7 @@
       "failed": "Başarısız",
       "working": "Çalışıyor",
       "done": "Tamamlananlar",
-      "offline": "Çevrimdışı",
-      "offlineSeenAgo": "Çevrimdışı · en son {{ago}} önce görüldü",
-      "offlineSeenJustNow": "Çevrimdışı · az önce görüldü",
-      "seenAgo": "{{ago}} önce görüldü",
-      "seenJustNow": "Az önce görüldü",
-      "clear": "Temizle"
+      "offline": "Çevrimdışı"
     },
     "swipe": {
       "read": "Okundu",

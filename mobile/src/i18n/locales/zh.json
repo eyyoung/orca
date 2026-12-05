@@ -2528,10 +2528,61 @@
         "items_other": "{{count}} 个事项"
       },
       "pairComputer": "配对一台电脑，即可在这里查看它的 bots",
-      "needsNewerOrca": "Bots 需要较新的版本"
+      "needsNewerOrca": "Bots 需要较新的版本",
+      "hideExtra": "收起静默 Bot",
+      "showMore": "展开其余 {{count}} 个 Bot",
+      "activeChatsCount": "{{count}} 个对话"
     },
     "computers": {
-      "pairComputer": "配对电脑"
+      "pairComputer": "配对电脑",
+      "onlineSummary": "{{online}}/{{total}} 台在线",
+      "drawerButton": "电脑，{{online}}/{{total}} 台在线"
+    },
+    "quickSession": {
+      "title": "新建会话",
+      "agentLabel": "智能体",
+      "surfaceChat": "对话",
+      "surfaceCli": "CLI",
+      "blankTerminal": "终端",
+      "hostLabel": "电脑",
+      "projectLabel": "项目",
+      "searchProjects": "筛选项目",
+      "loadingProjects": "正在加载项目…",
+      "noProjects": "此电脑上未找到项目。",
+      "newWorktreeToggle": "新建 Worktree",
+      "newWorktreeHint": "创建独立的 Git 分支，而不是直接打开主目录。",
+      "promptLabel": "首句指令（可选）",
+      "promptPlaceholder": "告诉智能体要做什么…",
+      "starting": "正在启动…",
+      "startAction": "开始会话"
+    },
+    "sessions": {
+      "filterAllHosts": "全部",
+      "searchPlaceholder": "搜索会话",
+      "clearSearch": "清除搜索",
+      "filterUnread": "仅未读",
+      "filterWorkers": "子 Worker",
+      "filterBots": "Bot 会话",
+      "offlineAge": "离线 · {{age}}",
+      "swipeReopen": "重开",
+      "reopenAction": "重新打开会话",
+      "swipeDone": "完成",
+      "markDoneAction": "标记为已完成",
+      "heading": "会话",
+      "toggleFilters": "筛选会话",
+      "noMatchesTitle": "没有匹配的会话",
+      "allDoneTitle": "已全部处理完毕",
+      "connectingTitle": "正在连接你的电脑…",
+      "emptyTitle": "暂无会话",
+      "clearFilters": "清除筛选",
+      "emptySubtitle": "点击右下角 + 在任意已连电脑上发起会话。",
+      "completedHeading": "已完成 ({{count}})",
+      "markedDoneOne": "已标记会话完成",
+      "markedDoneMany": "已将 {{count}} 个会话标记为完成",
+      "undo": "撤销",
+      "reopenedOne": "已重开会话",
+      "reopenedMany": "已重开 {{count}} 个会话",
+      "markFinishedDone": "将已结束会话标为完成"
     }
   },
   "hooks": {
@@ -8665,7 +8716,6 @@
       "showWorkers": "显示工作者智能体",
       "unreadOnly": "仅显示未读",
       "markAllRead": "全部标记为已读",
-      "clearFinished": "清除已完成",
       "more": "更多"
     },
     "search": {
@@ -8676,12 +8726,7 @@
       "failed": "失败",
       "working": "工作中",
       "done": "已完成",
-      "offline": "离线",
-      "offlineSeenAgo": "离线 · {{ago}}前在线",
-      "offlineSeenJustNow": "离线 · 刚刚在线",
-      "seenAgo": "{{ago}}前在线",
-      "seenJustNow": "刚刚在线",
-      "clear": "清除"
+      "offline": "离线"
     },
     "swipe": {
       "read": "已读",

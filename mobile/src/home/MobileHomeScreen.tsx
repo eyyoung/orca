@@ -40,6 +40,7 @@ import { MobileHomeBotsTab } from './tabs/MobileHomeBotsTab'
 import { HomeNewBotSheet } from './bots/HomeNewBotSheet'
 import { homeNewBotComputers, type HomeBotRow } from './bots/home-bot-rows'
 import { useOpenBotHome } from '../bots/use-open-bot-home'
+import { HomeQuickSessionSheet } from './quick-session/HomeQuickSessionSheet'
 import { MobileHomeFab } from './tabs/MobileHomeFab'
 import { MobileHomeFeedTab } from './tabs/MobileHomeFeedTab'
 import { MobileHomeTabBar } from './tabs/MobileHomeTabBar'
@@ -69,6 +70,7 @@ export function MobileHomeScreen() {
   const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<HomeTabId>>(() => new Set(['feed']))
   const [automationsHostId, setAutomationsHostId] = useState<string | null>(null)
   const [newBotOpen, setNewBotOpen] = useState(false)
+  const [quickSessionOpen, setQuickSessionOpen] = useState(false)
   const openBotHome = useOpenBotHome({ standalone: true })
   const [tabBarHeight, setTabBarHeight] = useState(0)
   const [agentsBarHeight, setAgentsBarHeight] = useState(0)
@@ -88,7 +90,8 @@ export function MobileHomeScreen() {
   const agentActions = useAgentListRowActions(
     bottomCovered,
     data.sortedHosts,
-    data.applyAgentActivity
+    data.applyAgentActivity,
+    { globalSessions: data.globalSessions, allClients: data.allClients }
   )
 
   const selectTab = useCallback((next: HomeTabId) => {
@@ -112,7 +115,6 @@ export function MobileHomeScreen() {
 
   // Stable handlers keep the memoized Feed sections and desktop rows from redrawing on every Home update.
   const { router, setHostCatalog } = data
-  const seeAllAgents = useCallback(() => selectTab('agents'), [selectTab])
   const seeAllBots = useCallback(() => selectTab('bots'), [selectTab])
 
   const openHost = useCallback(
@@ -207,12 +209,22 @@ export function MobileHomeScreen() {
 
   const automationsHostConnected =
     automationsHostId != null && data.hostStates[automationsHostId] === 'connected'
-  const newWorkspace = () =>
-    data.router.push(newWorkspaceOverlayHref(data.connectedHosts.map((host) => host.id)))
+  const openNewWorktree = useCallback(
+    (preferredHostId?: string | null) => {
+      const ids = data.connectedHosts.map((host) => host.id)
+      const ordered =
+        preferredHostId && ids.includes(preferredHostId)
+          ? [preferredHostId, ...ids.filter((id) => id !== preferredHostId)]
+          : ids
+      data.router.push(newWorkspaceOverlayHref(ordered))
+    },
+    [data.connectedHosts, data.router]
+  )
+  const openQuickSession = useCallback(() => setQuickSessionOpen(true), [])
   // + shows only where it can work: Feed with a computer connected, Automations on a connected one.
   const fab =
     tab === 'feed' && data.connectedHosts.length > 0
-      ? { label: t('home.bottomBar.newWorkspace', 'New workspace'), onPress: newWorkspace }
+      ? { label: t('home.quickSession.title', 'New session'), onPress: openQuickSession }
       : tab === 'automations' && automationsHostId && automationsHostConnected
         ? {
             label: t('home.automationsTab.newAutomation', 'New automation'),
@@ -234,8 +246,7 @@ export function MobileHomeScreen() {
                   <MobileHomeFeedTab
                     data={data}
                     bottomInset={contentBottom}
-                    agentHandlers={agentActions.handlers}
-                    onSeeAllAgents={seeAllAgents}
+                    sessionHandlers={agentActions.sessionHandlers}
                     onOpenBot={openBot}
                     onSeeAllBots={seeAllBots}
                     onOpenHost={openHost}
@@ -258,10 +269,10 @@ export function MobileHomeScreen() {
                 ) : id === 'agents' ? (
                   <MobileHomeAgentsTab
                     data={data}
-                    handlers={agentActions.handlers}
+                    sessionHandlers={agentActions.sessionHandlers}
                     active={id === tab}
                     onBarHeightChange={setAgentsBarHeight}
-                    onNewWorkspace={data.connectedHosts.length > 0 ? newWorkspace : undefined}
+                    onNewWorkspace={data.connectedHosts.length > 0 ? openQuickSession : undefined}
                   />
                 ) : id === 'usage' ? (
                   <MobileHomeUsageTab
@@ -301,7 +312,10 @@ export function MobileHomeScreen() {
               tabs={HOME_TABS}
               active={tab}
               bottomInset={insets.bottom}
-              agentsBadge={data.agentsNeedingYou.length}
+              agentsBadge={Math.max(
+                data.globalSessions.needsAttentionCount,
+                data.agentsNeedingYou.length
+              )}
               botsBadge={data.bots.needsYou}
               onSelect={selectTab}
             />
@@ -313,6 +327,13 @@ export function MobileHomeScreen() {
           bots={bots}
           clientOf={clientOf}
           onClose={() => setNewBotOpen(false)}
+        />
+        <HomeQuickSessionSheet
+          visible={quickSessionOpen}
+          globalSessions={data.globalSessions}
+          worktreeInfo={data.worktreeInfo}
+          onClose={() => setQuickSessionOpen(false)}
+          onOpenNewWorktree={openNewWorktree}
         />
         <ActionSheetModal
           visible={actionTarget != null}

@@ -1,17 +1,26 @@
 // One Home row per bot or room: drawn live from its computer's answer, or kept from its last one.
+import { botPreviewFacts } from '../../../../src/shared/bots/bot-collapsed-preview'
 import type { BotGroup } from '../../../../src/shared/bots/bot-group-schema'
 import { botGroupStatusOf } from '../../../../src/shared/bots/bot-group-status'
+import type {
+  BotRowLine,
+  BotRowLineChat,
+  BotRowLineLink
+} from '../../../../src/shared/bots/bot-row-line'
 import { foldBotStatus, type BotRowStatus } from '../../../../src/shared/bots/bot-row-status'
 import { botGroupMemberBots } from '../../../../src/shared/bots/bot-sidebar-entries'
+import type { ConnectorAccessRequest } from '../../../../src/shared/connector-bot-access-contract'
+import type { ConnectorSource } from '../../../../src/shared/connectors/external-conversation-link'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../src/shared/execution-host/execution-host'
-import type { BotRowLine } from '../../../../src/shared/bots/bot-row-line'
 import type { RuntimeWorktreeAgentRow } from '../../../../src/shared/worktree/catalog/runtime-worktree-contracts'
 import type { WorktreeStatus } from '../../../../src/shared/worktree/row-display/worktree-status-rollup'
 import { agentStatusGroup, listedAgentVerdict } from '../../agents/agent-list-rows'
+import type { HostBotChatTree } from '../../bots/bot-chat-tree-reads'
 import type { BotComputerAnswer } from '../../bots/bot-link-host-reads'
+import { botsOfflineWord } from '../../bots/host-bot-listing'
 import { mobileBotAvatarSource, type MobileBotAvatarSource } from '../../bots/host-bot-row-facts'
 import type { PhoneBot } from '../../bots/host-bots-operations'
 import {
@@ -21,19 +30,14 @@ import {
   mobileBotRowNeedsYou
 } from '../../bots/mobile-bot-row-line'
 import type { Translate } from '../../i18n/mobile-i18n'
-import { botsOfflineWord } from '../../bots/host-bot-listing'
-import { waitsLine } from './home-bot-row-words'
 import {
   agentDotState,
   agentRowTimeAt,
   formatTimeAgo
 } from '../../worktree/agent-lineage/agent-row-display'
 import type { HomeAgentEntry, HostWorktreeInfo } from '../../worktree/catalog/home-worktree-info'
-import type { BotWorkspaceLiveCounts } from '../../../../src/shared/bots/bot-sidebar-workspaces'
-import type { ConnectorAccessRequest } from '../../../../src/shared/connector-bot-access-contract'
-import { hostBotWorkerCounts, lazyHostBotLineage } from '../../bots/host-bot-worker-lines'
-import type { Worktree } from '../../worktree/workspace-list/workspace-list-types'
-import { resolveWorktreeHostId } from '../../worktree/row-presentation/worktree-host-context-labels'
+import { summarizeHomeBotChatTree, type HomeBotWorkersSnapshot } from './home-bot-relayed-facts'
+import { waitsLine } from './home-bot-row-words'
 
 export type HomeRowBase = {
   /** Unique across computers, and the same whichever computer relays a server's bot. */
@@ -49,9 +53,6 @@ export type HomeRowBase = {
   preview: string
   age: string | null
   unread: boolean
-  /** Its Needs you count (`mobileBotRowNeedsYou`), from the facts its computer's Bots list counts:
-   *  its asks, its workers', its items and the people asking. The Bots badge sums these, and they sort
-   *  it first. */
   needsYou: number
   activityAt: number
   /** Kept from before its computer went offline: dimmed, and tapping it says so. */
@@ -64,10 +65,13 @@ export type HomeBotRow =
       kind: 'bot'
       bot: PhoneBot
       dot: BotRowStatus | null
-      /** What `preview` says, which a usage-limit stop takes the place of while it is quiet. */
       line: BotRowLine | null
-      /** `preview` lists what waits on the owner. */
       asking: boolean
+      upNext: number
+      placeSource: ConnectorSource | null
+      activeWorkersCount: number
+      activeChatsCount: number
+      isRelayed: boolean
     })
   | (HomeRowBase & {
       kind: 'group'
@@ -78,7 +82,6 @@ export type HomeBotRow =
 
 export const NO_AGENTS: readonly HomeAgentEntry[] = []
 
-/** One paired computer's live agents by worktree id; a relayed server's bot homes are among them. */
 export function agentsByHome(info: HostWorktreeInfo | undefined): Map<string, HomeAgentEntry[]> {
   const byHome = new Map<string, HomeAgentEntry[]>()
   for (const entry of info?.agents ?? NO_AGENTS) {
@@ -89,46 +92,22 @@ export function agentsByHome(info: HostWorktreeInfo | undefined): Map<string, Ho
   return byHome
 }
 
-const NO_REPO_HOSTS: ReadonlyMap<string, ExecutionHostId> = new Map()
-
-/** One paired computer's bots' own workers' counts by home worktree id, from Home's worktree read:
- *  its own rows only, so a relayed server's bot, and a worker on a server, count none here. */
-export function workersByHome(
-  info: HostWorktreeInfo | undefined
-): (homeWorktreeId: string) => BotWorkspaceLiveCounts | undefined {
-  const rows = info?.rows ?? []
-  const hostOf = (row: Worktree) => resolveWorktreeHostId(row, NO_REPO_HOSTS)
-  const homes = new Map(
-    rows.flatMap((row) => (hostOf(row) === LOCAL_EXECUTION_HOST_ID ? [[row.worktreeId, row]] : []))
-  )
-  const lineageOf = lazyHostBotLineage(
-    rows,
-    undefined,
-    hostOf,
-    new Map([[LOCAL_EXECUTION_HOST_ID, info?.workspaceLineage ?? {}]])
-  )
-  return (homeWorktreeId) => {
-    const home = homes.get(homeWorktreeId)
-    return home && hostBotWorkerCounts(home, lineageOf())
-  }
-}
-
-/** The bot's own turn, folded as on its computer's Bots list: needs you, working, else available or paused. */
-function botDot(agents: readonly HomeAgentEntry[], paused: boolean, now: number): BotRowStatus {
+function botOwnStatus(agents: readonly HomeAgentEntry[], now: number): WorktreeStatus {
   let status: WorktreeStatus = 'inactive'
   for (const { agent } of agents) {
     const group = agentStatusGroup(agentDotState(agent, now))
     if (group === 'needs-you') {
       return 'permission'
     }
-    if (group === 'working') {
+    if (group === 'failed') {
+      status = 'failed'
+    } else if (group === 'working' && status !== 'failed') {
       status = 'working'
     }
   }
-  return foldBotStatus(status, paused)
+  return status
 }
 
-/** Where a row runs, kept apart from which paired computer reached it. */
 export function placeKey(computer: BotComputerAnswer): string {
   return computer.executionHost !== LOCAL_EXECUTION_HOST_ID && computer.installationId
     ? `install:${computer.installationId}`
@@ -140,61 +119,102 @@ export type Place = Pick<
   'placeKey' | 'computerKey' | 'pairedHostId' | 'executionHost' | 'hostLabel'
 >
 
+export type BotRowExtras = Readonly<{
+  workersInfo?: HomeBotWorkersSnapshot
+  access: readonly ConnectorAccessRequest[]
+  ownChats?: readonly BotRowLineChat[]
+  links?: readonly BotRowLineLink[]
+  upNext?: number
+  chatTree?: HostBotChatTree | 'loading'
+}>
+
 export function botRow(
   place: Place,
   answer: Extract<BotComputerAnswer['answer'], { kind: 'bots' }>,
   bot: PhoneBot,
   agents: readonly HomeAgentEntry[],
   now: number,
-  /** Its workers and the people asking for access, as its computer's Bots list reads them. */
-  asks: { workers?: BotWorkspaceLiveCounts; access: readonly ConnectorAccessRequest[] },
+  extras: BotRowExtras,
   t: Translate
 ): HomeBotRow {
-  const access = asks.access.filter((request) => request.botId === bot.id).length
+  const access = extras.access.filter((request) => request.botId === bot.id).length
+  const workerCounts = extras.workersInfo?.counts
   const facts = {
     paused: bot.paused,
     line: {
       chatSessionId: bot.chatSessionId ?? null,
-      links: [],
+      links: extras.links ?? [],
+      ...(extras.ownChats ? { chats: extras.ownChats } : {}),
       waits: answer.waits[bot.id] ?? [],
-      ...(asks.workers ? { workers: asks.workers } : {}),
+      ...(workerCounts ? { workers: workerCounts } : {}),
       itemsNeedingYou: (answer.needsYou[bot.id] ?? 0) + access
     }
   }
   const rows = agents.map((entry) => entry.agent)
   const line = mobileBotRowLine(facts, rows, now, t)
-  const lineAt = line?.kind === 'activity' ? line.at : null
+  const treeSummary = summarizeHomeBotChatTree(extras.chatTree)
+  const useTreeFallback =
+    !bot.paused && treeSummary.latestActivity !== null && (line === null || line.kind === 'wait')
+  const lineAt =
+    line?.kind === 'activity'
+      ? line.at
+      : useTreeFallback
+        ? (treeSummary.latestActivity?.at ?? null)
+        : null
   const needsYou = mobileBotRowNeedsYou(facts.line, rows, now)
-  // One question says itself; a count of several, or one the line can't name, says what makes it up.
   const asking = line?.kind !== 'paused' && (needsYou > 1 || line?.kind === 'needYouElsewhere')
+  const unread = agents.some((entry) => listedAgentVerdict(entry.agent)?.unread === true)
+  const previewFacts = botPreviewFacts({
+    own: botOwnStatus(agents, now),
+    workspaces: extras.workersInfo?.workspaceStatuses ?? [],
+    homeUnread: unread,
+    paused: bot.paused
+  })
+  const fallbackText =
+    useTreeFallback && treeSummary.latestActivity
+      ? [treeSummary.latestActivity.placeLabel, treeSummary.latestActivity.preview]
+          .filter(Boolean)
+          .join(' · ')
+      : ''
+  const placeSource =
+    line?.kind === 'activity' || line?.kind === 'replying'
+      ? (line.place?.source ?? null)
+      : useTreeFallback
+        ? (treeSummary.latestActivity?.source ?? null)
+        : null
+  const liveWorkerCount = (workerCounts?.working ?? 0) + (workerCounts?.permission ?? 0)
+
   return {
+    ...place,
     kind: 'bot',
     key: `${place.placeKey}\nbot:${bot.id}`,
-    placeKey: place.placeKey,
-    computerKey: place.computerKey,
-    pairedHostId: place.pairedHostId,
-    executionHost: place.executionHost,
-    hostLabel: place.hostLabel,
     title: bot.name,
     bot,
-    dot: botDot(agents, bot.paused, now),
+    dot: foldBotStatus(previewFacts.status, bot.paused),
     line,
     asking,
+    upNext: extras.upNext ?? 0,
+    placeSource,
+    activeWorkersCount: Math.max(liveWorkerCount, treeSummary.runningWorkersCount),
+    activeChatsCount: treeSummary.activeChatsCount,
+    isRelayed: place.executionHost !== LOCAL_EXECUTION_HOST_ID,
     preview: asking
       ? waitsLine(
           {
-            asks: needsYou - (asks.workers?.permission ?? 0) - facts.line.itemsNeedingYou,
+            asks: needsYou - (workerCounts?.permission ?? 0) - facts.line.itemsNeedingYou,
             access,
-            workers: asks.workers?.permission ?? 0,
+            workers: workerCounts?.permission ?? 0,
             items: answer.needsYou[bot.id] ?? 0
           },
           t
         )
-      : line
-        ? mobileBotRowLineText(line, now, t)
-        : '',
+      : useTreeFallback
+        ? fallbackText
+        : line
+          ? mobileBotRowLineText(line, now, t)
+          : '',
     age: lineAt === null ? null : formatTimeAgo(lineAt, now, t),
-    unread: agents.some((entry) => listedAgentVerdict(entry.agent)?.unread === true),
+    unread,
     needsYou,
     activityAt: Math.max(lineAt ?? 0, ...rows.map(agentRowTimeAt))
   }
@@ -216,13 +236,9 @@ export function groupRow(
   }))
   const line = mobileBotGroupLine(group, faces.length + (group.remoteMembers?.length ?? 0), t)
   return {
+    ...place,
     kind: 'group',
     key: `${place.placeKey}\ngroup:${group.id}`,
-    placeKey: place.placeKey,
-    computerKey: place.computerKey,
-    pairedHostId: place.pairedHostId,
-    executionHost: place.executionHost,
-    hostLabel: place.hostLabel,
     title: group.name,
     group,
     faces,
@@ -235,8 +251,6 @@ export function groupRow(
   }
 }
 
-/** A computer's kept bots and rooms: no dot, no line and no Needs you; offline, dimmed with how long
- *  ago each was last active. */
 export function keptRows(
   place: Place,
   answer: Extract<BotComputerAnswer['answer'], { kind: 'bots' }>,
@@ -250,14 +264,9 @@ export function keptRows(
   const kept = (key: string, title: string) => {
     const at = lastActivity[key] ?? 0
     return {
+      ...place,
       key,
-      placeKey: place.placeKey,
-      computerKey: place.computerKey,
-      pairedHostId: place.pairedHostId,
-      executionHost: place.executionHost,
-      hostLabel: place.hostLabel,
       title,
-      // Nothing names the computer on the row, so the line says why it's dimmed.
       preview: offline ? botsOfflineWord(t) : '',
       age: offline && at > 0 ? formatTimeAgo(at, now, t) : null,
       unread: false,
@@ -267,6 +276,7 @@ export function keptRows(
     }
   }
   const bots = answer.bots
+  const isRelayed = place.executionHost !== LOCAL_EXECUTION_HOST_ID
   return [
     ...bots.map((bot): HomeBotRow => ({
       ...kept(`${place.placeKey}\nbot:${bot.id}`, bot.name),
@@ -274,7 +284,12 @@ export function keptRows(
       bot,
       dot: null,
       line: null,
-      asking: false
+      asking: false,
+      upNext: 0,
+      placeSource: null,
+      activeWorkersCount: 0,
+      activeChatsCount: 0,
+      isRelayed
     })),
     ...groups.map((group): HomeBotRow => ({
       ...kept(`${place.placeKey}\ngroup:${group.id}`, group.name),

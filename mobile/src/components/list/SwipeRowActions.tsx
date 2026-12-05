@@ -75,11 +75,13 @@ export function SwipeRowActions({
   leading,
   trailing,
   enabled = true,
+  onOpenChange,
   children
 }: {
   leading?: SwipeRowAction
   trailing?: SwipeRowAction | readonly SwipeRowAction[]
   enabled?: boolean
+  onOpenChange?: (open: boolean) => void
   /**
    * Gets a wrapper for the row's press (a tap on a swiped row closes it instead), and one for a
    * control on the row that should still act on an open row but not on a drag's release.
@@ -98,7 +100,12 @@ export function SwipeRowActions({
     return children(PASSTHROUGH_GUARD, PASSTHROUGH_GUARD)
   }
   return (
-    <SwipeRowActionsInner leading={leading} trailingActions={trailingActions} enabled={enabled}>
+    <SwipeRowActionsInner
+      leading={leading}
+      trailingActions={trailingActions}
+      enabled={enabled}
+      onOpenChange={onOpenChange}
+    >
       {children}
     </SwipeRowActionsInner>
   )
@@ -108,11 +115,13 @@ function SwipeRowActionsInner({
   leading,
   trailingActions,
   enabled,
+  onOpenChange,
   children
 }: {
   leading?: SwipeRowAction
   trailingActions: readonly SwipeRowAction[]
   enabled: boolean
+  onOpenChange?: (open: boolean) => void
   children: (
     guardPress: (onPress: () => void) => () => void,
     guardDragRelease: (onPress: () => void) => () => void
@@ -149,14 +158,31 @@ function SwipeRowActionsInner({
     },
     [reduced]
   )
+  const [openState] = useState(() => ({ open: false }))
+  const notifyOpen = useCallback(
+    (nextOpen: boolean) => {
+      if (openState.open !== nextOpen) {
+        openState.open = nextOpen
+        onOpenChange?.(nextOpen)
+      }
+    },
+    [onOpenChange, openState]
+  )
   const [row] = useState(() => ({
     shut: () => {
       offset.value = settle(0)
+      notifyOpen(false)
     }
   }))
   // A JS-thread closure, so the worklet hands over no object, only the call.
   const touched = useCallback(() => takeLastSwiped(row), [row])
-  useEffect(() => () => forgetLastSwiped(row), [row])
+  useEffect(
+    () => () => {
+      forgetLastSwiped(row)
+      notifyOpen(false)
+    },
+    [notifyOpen, row]
+  )
   const halfLine = useCallback(
     (x: number) => {
       'worklet'
@@ -206,7 +232,9 @@ function SwipeRowActionsInner({
             ? Math.sign(velocity)
             : halfLine(projectedRelease(offset.value, velocity))
           const rest = heading < 0 ? maxLeft : heading > 0 ? maxRight : 0
-          offset.value = settle(Math.min(highest, Math.max(lowest, rest)), velocity, flicked)
+          const target = Math.min(highest, Math.max(lowest, rest))
+          offset.value = settle(target, velocity, flicked)
+          runOnJS(notifyOpen)(target !== 0)
         }),
     [
       dragEndedAt,
@@ -214,6 +242,7 @@ function SwipeRowActionsInner({
       halfLine,
       maxLeft,
       maxRight,
+      notifyOpen,
       offset,
       pastHalf,
       rowWidth,

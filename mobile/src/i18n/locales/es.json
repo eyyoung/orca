@@ -2603,10 +2603,61 @@
         "items_other": "{{count}} elementos"
       },
       "pairComputer": "Empareja un equipo para ver aquí sus bots.",
-      "needsNewerOrca": "Los bots necesitan una versión más reciente."
+      "needsNewerOrca": "Los bots necesitan una versión más reciente.",
+      "hideExtra": "Ocultar bots inactivos",
+      "showMore": "Mostrar {{count}} bots más",
+      "activeChatsCount": "{{count}} chats"
     },
     "computers": {
-      "pairComputer": "Emparejar un equipo"
+      "pairComputer": "Emparejar un equipo",
+      "onlineSummary": "{{online}} de {{total}} en línea",
+      "drawerButton": "Equipos, {{online}} de {{total}} en línea"
+    },
+    "quickSession": {
+      "title": "Nueva sesión",
+      "agentLabel": "Agente",
+      "surfaceChat": "Chat",
+      "surfaceCli": "CLI",
+      "blankTerminal": "Terminal",
+      "hostLabel": "Equipo",
+      "projectLabel": "Proyecto",
+      "searchProjects": "Filtrar proyectos",
+      "loadingProjects": "Cargando proyectos…",
+      "noProjects": "No se encontraron proyectos en este equipo.",
+      "newWorktreeToggle": "Nuevo worktree",
+      "newWorktreeHint": "Crea una rama Git aislada en lugar de abrir la copia principal.",
+      "promptLabel": "Prompt inicial (opcional)",
+      "promptPlaceholder": "Pide algo al agente…",
+      "starting": "Iniciando…",
+      "startAction": "Iniciar sesión"
+    },
+    "sessions": {
+      "filterAllHosts": "Todos",
+      "searchPlaceholder": "Buscar sesiones",
+      "clearSearch": "Borrar búsqueda",
+      "filterUnread": "No leídas",
+      "filterWorkers": "Workers",
+      "filterBots": "Bots",
+      "offlineAge": "Sin conexión · {{age}}",
+      "swipeReopen": "Reabrir",
+      "reopenAction": "Reabrir sesión",
+      "swipeDone": "Hecho",
+      "markDoneAction": "Marcar como hecha",
+      "heading": "Sesiones",
+      "toggleFilters": "Filtrar sesiones",
+      "noMatchesTitle": "No hay sesiones que coincidan",
+      "allDoneTitle": "Todo al día",
+      "connectingTitle": "Conectando con tus equipos…",
+      "emptyTitle": "Aún no hay sesiones",
+      "clearFilters": "Borrar filtros",
+      "emptySubtitle": "Toca + para iniciar una sesión en cualquier equipo conectado.",
+      "completedHeading": "Completadas ({{count}})",
+      "markedDoneOne": "Sesión marcada como hecha",
+      "markedDoneMany": "{{count}} sesiones marcadas como hechas",
+      "undo": "Deshacer",
+      "reopenedOne": "Sesión reabierta",
+      "reopenedMany": "{{count}} sesiones reabiertas",
+      "markFinishedDone": "Marcar terminadas como hechas"
     }
   },
   "hooks": {
@@ -6322,7 +6373,6 @@
       "showWorkers": "Mostrar agentes worker",
       "unreadOnly": "Solo sin leer",
       "markAllRead": "Marcar todo como leído",
-      "clearFinished": "Quitar agentes terminados",
       "more": "Más"
     },
     "search": {
@@ -6333,12 +6383,7 @@
       "failed": "Fallido",
       "working": "Trabajando",
       "done": "Terminados",
-      "offline": "Sin conexión",
-      "offlineSeenAgo": "Sin conexión · visto hace {{ago}}",
-      "offlineSeenJustNow": "Sin conexión · visto ahora mismo",
-      "seenAgo": "Visto hace {{ago}}",
-      "seenJustNow": "Visto ahora mismo",
-      "clear": "Limpiar"
+      "offline": "Sin conexión"
     },
     "swipe": {
       "read": "Leído",

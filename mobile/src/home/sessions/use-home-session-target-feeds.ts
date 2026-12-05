@@ -21,6 +21,7 @@ import {
 } from './home-session-target-subscriptions'
 
 export type { HostCapsInfo }
+export type HomeSessionTargetFeeds = ReturnType<typeof useHomeSessionTargetFeeds>
 
 function sameCapsInfo(a: HostCapsInfo | undefined, b: HostCapsInfo): boolean {
   return (

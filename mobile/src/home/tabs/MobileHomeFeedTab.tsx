@@ -1,6 +1,14 @@
 import { Settings } from 'lucide-react-native'
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { Animated as ScrollAnimated, RefreshControl } from 'react-native'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode
+} from 'react'
+import { Animated as ScrollAnimated, RefreshControl, View } from 'react-native'
 import Animated, {
   FadeIn,
   ReduceMotion,
@@ -8,21 +16,26 @@ import Animated, {
   type LayoutAnimationsValues
 } from 'react-native-reanimated'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
-import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion'
+import type { HostCatalogEntry } from '../../host-catalog/host-profile'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useResponsiveLayout } from '../../layout/responsive-layout'
+import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion'
 import { spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
-import type { AgentListRowHandlers } from '../../agents/MobileAgentListRows'
-import type { HostCatalogEntry } from '../../host-catalog/host-profile'
+import { useMobileColors } from '../../theme/use-mobile-color-scheme'
+import type { HomeBotRow } from '../bots/home-bot-rows'
+import { MobileHomeAppMoveBanner } from '../MobileHomeAppMoveBanner'
 import { MobileHomeAppUpdateCard } from '../MobileHomeAppUpdateCard'
+import { MobileHomeBots } from '../MobileHomeBots'
 import { MobileHomeEmptyState } from '../MobileHomeEmptyState'
 import { MobileHomeHostList } from '../MobileHomeHostList'
-import { MobileHomeAppMoveBanner } from '../MobileHomeAppMoveBanner'
-import { MobileHomeActiveAgents } from '../MobileHomeActiveAgents'
-import { MobileHomeBots } from '../MobileHomeBots'
-import type { HomeBotRow } from '../bots/home-bot-rows'
 import { MobileHomeTasksSection } from '../MobileHomeTasksSection'
+import {
+  HomeComputersDrawerButton,
+  MobileHomeComputersDrawer
+} from '../sessions/MobileHomeComputersDrawer'
+import { MobileHomeGlobalSessions } from '../sessions/MobileHomeGlobalSessions'
+import type { HomeGlobalSessionRowHandlers } from '../sessions/use-home-session-row-actions'
 import type { MobileHomeData } from '../use-mobile-home-data'
 import { HOME_EASE_OUT } from './home-tabs'
 import {
@@ -30,14 +43,14 @@ import {
   MobileHomeTabTitle,
   useMobileHomeTabTitle
 } from './MobileHomeTabHeader'
-import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 
-/** Home's first tab: bots, agents that need you or are working, the computers, and Tasks. */
+const SCROLL_ORDER_HOLD_MS = 1_500
+
+/** Home's first tab: collapsible Bots, Global Sessions workbench, compact Computers, and Tasks. */
 export function MobileHomeFeedTab(props: {
   data: MobileHomeData
   bottomInset: number
-  agentHandlers: AgentListRowHandlers
-  onSeeAllAgents: () => void
+  sessionHandlers: HomeGlobalSessionRowHandlers
   onOpenBot: (row: HomeBotRow) => void
   onSeeAllBots: () => void
   onOpenHost: (host: HostCatalogEntry) => void
@@ -46,34 +59,78 @@ export function MobileHomeFeedTab(props: {
   onPastePairingCode: (code: string) => void
   onOpenTasks: (hostId: string) => void
   onOpenSettings: () => void
-  /** Feed is the shown tab. */
   active: boolean
 }) {
   const colors = useMobileColors()
+  const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const { isWideLayout, contentMaxWidth } = useResponsiveLayout()
   const { data } = props
   const [refreshing, setRefreshing] = useState(false)
+  const [computersDrawerOpen, setComputersDrawerOpen] = useState(false)
+  const [scrolling, setScrolling] = useState(false)
+  const scrollHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const animate = useFeedMotion(props.active)
-  // Pull to refresh needs the fold settled after the scroll, not snapped.
   const tabTitle = useMobileHomeTabTitle({ refreshable: true })
   const title = t('home.tabs.feed', 'Feed')
-  // Settings lives here only, so it shows on every Feed state, pairing and loading included.
+
+  useEffect(
+    () => () => {
+      if (scrollHoldTimerRef.current) {
+        clearTimeout(scrollHoldTimerRef.current)
+      }
+    },
+    []
+  )
+
+  const handleScrollBeginDrag = useCallback(() => {
+    if (scrollHoldTimerRef.current) {
+      clearTimeout(scrollHoldTimerRef.current)
+      scrollHoldTimerRef.current = null
+    }
+    setScrolling(true)
+  }, [])
+
+  const scheduleScrollRelease = useCallback(() => {
+    if (scrollHoldTimerRef.current) {
+      clearTimeout(scrollHoldTimerRef.current)
+    }
+    scrollHoldTimerRef.current = setTimeout(() => {
+      scrollHoldTimerRef.current = null
+      setScrolling(false)
+    }, SCROLL_ORDER_HOLD_MS)
+  }, [])
+
+  const totalComputers = data.sortedHostCatalog.length
+  const onlineComputers = data.connectedHosts.length
+  const headerNeedsAttention =
+    data.globalSessions.needsAttentionCount > 0 || data.agentsNeedingYou.length > 0
+
   const header = (
     <MobileHomeTabHeader
       title={title}
       tabTitle={tabTitle}
       trailing={
-        <NavBarButton
-          icon={Settings}
-          accessibilityLabel={t('common.settings', 'Settings')}
-          onPress={props.onOpenSettings}
-        />
+        <View style={styles.headerTrailing}>
+          {totalComputers > 0 ? (
+            <HomeComputersDrawerButton
+              onlineCount={onlineComputers}
+              totalCount={totalComputers}
+              needsAttention={headerNeedsAttention}
+              onPress={() => setComputersDrawerOpen(true)}
+            />
+          ) : null}
+          <NavBarButton
+            icon={Settings}
+            accessibilityLabel={t('common.settings', 'Settings')}
+            onPress={props.onOpenSettings}
+          />
+        </View>
       }
     />
   )
   const pageTitle = <MobileHomeTabTitle title={title} tabTitle={tabTitle} />
-  // Keychain reads can outlast the splash; show the title instead of a blank frame.
+
   if (!data.homeListsReady) {
     return (
       <>
@@ -96,18 +153,25 @@ export function MobileHomeFeedTab(props: {
       </>
     )
   }
-  // Pull to refresh reads every connected computer's agents and workspaces again.
+
   const refresh = () => {
     setRefreshing(true)
-    void data.refreshAgents().finally(() => setRefreshing(false))
+    void Promise.all([data.refreshAgents(), data.globalSessions.refreshSessions()]).finally(() =>
+      setRefreshing(false)
+    )
   }
   const hasBots = data.bots.rows.length > 0
-  const hasActiveAgents = data.activeAgents.length > 0 || data.activeRowsExpected > 0
+
   return (
     <>
       {header}
       <ScrollAnimated.ScrollView
         {...tabTitle.scrollProps}
+        onScrollBeginDrag={handleScrollBeginDrag}
+        onScrollEndDrag={scheduleScrollRelease}
+        onMomentumScrollEnd={scheduleScrollRelease}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         contentContainerStyle={[
           { paddingBottom: props.bottomInset },
           isWideLayout && { maxWidth: contentMaxWidth, width: '100%', alignSelf: 'center' }
@@ -135,23 +199,22 @@ export function MobileHomeFeedTab(props: {
               />
             </FeedSection>
           ) : null}
-          {hasActiveAgents ? (
-            <FeedSection>
-              <MobileHomeActiveAgents
-                rows={data.activeAgents}
-                expected={data.activeRowsExpected}
-                hosts={data.sortedHosts}
-                now={data.agentList.now}
-                handlers={props.agentHandlers}
-                first={!hasBots}
-                onSeeAll={props.onSeeAllAgents}
-              />
-            </FeedSection>
-          ) : null}
+          <FeedSection>
+            <MobileHomeGlobalSessions
+              globalSessions={data.globalSessions}
+              handlers={props.sessionHandlers}
+              now={data.agentList.now}
+              first={!hasBots}
+              hostsConnecting={data.hostsConnecting}
+              scrolling={scrolling}
+            />
+          </FeedSection>
           <FeedSection>
             <MobileHomeHostList
               autoConnectHostIds={data.autoConnectHostIds}
-              first={!hasBots && !hasActiveAgents}
+              first={false}
+              collapsible
+              defaultCollapsed
               hostAttempts={data.hostAttempts}
               hostLastConnected={data.hostLastConnected}
               hostConnections={data.hostConnections}
@@ -171,13 +234,27 @@ export function MobileHomeFeedTab(props: {
           </FeedSection>
         </FeedMotionContext>
       </ScrollAnimated.ScrollView>
+      <MobileHomeComputersDrawer
+        visible={computersDrawerOpen}
+        onClose={() => setComputersDrawerOpen(false)}
+        autoConnectHostIds={data.autoConnectHostIds}
+        hostAttempts={data.hostAttempts}
+        hostLastConnected={data.hostLastConnected}
+        hostConnections={data.hostConnections}
+        hosts={data.sortedHostCatalog}
+        hostStates={data.hostStates}
+        needsYouByHost={data.needsYouByHost}
+        worktreeInfo={data.worktreeInfo}
+        onOpenHost={props.onOpenHost}
+        onOpenHostActions={props.onOpenHostActions}
+        onPairDesktop={props.onPairDesktop}
+      />
     </>
   )
 }
 
 const SECTION_MOVE_MS = 220
 
-// LinearTransition's glide, written out: the native bundle leaves Reanimated's transition presets out.
 function sectionLayout(values: LayoutAnimationsValues) {
   'worklet'
   const timing = { duration: SECTION_MOVE_MS, easing: HOME_EASE_OUT }
@@ -189,18 +266,10 @@ function sectionLayout(values: LayoutAnimationsValues) {
     }
   }
 }
-// Reduce Motion keeps this fade (the glide is what it drops), so Reanimated mustn't skip it.
-const SECTION_ENTERING = FadeIn.duration(180).easing(HOME_EASE_OUT).reduceMotion(ReduceMotion.Never)
 
-/** Whether Feed's sections animate: only while Feed is the shown tab, from its second frame. */
+const SECTION_ENTERING = FadeIn.duration(180).easing(HOME_EASE_OUT).reduceMotion(ReduceMotion.Never)
 const FeedMotionContext = createContext(false)
 
-/**
- * Hidden tabs are display none, which removes their native views, and Reanimated reads that as an
- * unmount: animating then would fade ghosts over the next tab and drop the glide. So sections animate
- * only while Feed shows, starting a frame after it does, so coming back (or first opening) never
- * replays an entrance.
- */
 function useFeedMotion(active: boolean): boolean {
   const [animate, setAnimate] = useState(false)
   useEffect(() => {
@@ -214,12 +283,9 @@ function useFeedMotion(active: boolean): boolean {
   return active && animate
 }
 
-/** A Feed section that fades in as agents start, while the ones below glide to their place; one
- *  that goes simply leaves, as an exit animation would outlive a tab switch. */
 function FeedSection({ children }: { children: ReactNode }) {
   const styles = useThemedStyles(stylesSheet)
   const animate = useContext(FeedMotionContext)
-  // Reduce Motion: the fade stays; nothing slides.
   const reduceMotion = useReduceMotion()
   return (
     <Animated.View
@@ -233,5 +299,6 @@ function FeedSection({ children }: { children: ReactNode }) {
 }
 
 const stylesSheet = themedStyleSheet(() => ({
-  content: { paddingHorizontal: spacing.lg }
+  content: { paddingHorizontal: spacing.lg },
+  headerTrailing: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs }
 }))

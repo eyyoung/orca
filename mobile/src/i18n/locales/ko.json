@@ -2459,10 +2459,15 @@
         "items_other": "항목 {{count}}개"
       },
       "pairComputer": "컴퓨터를 페어링하면 여기에 해당 컴퓨터의 봇이 표시됩니다.",
-      "needsNewerOrca": "봇을 사용하려면 더 최신 버전이 필요합니다."
+      "needsNewerOrca": "봇을 사용하려면 더 최신 버전이 필요합니다.",
+      "hideExtra": "유휴 봇 숨기기",
+      "showMore": "봇 {{count}}개 더 보기",
+      "activeChatsCount": "채팅 {{count}}개"
     },
     "computers": {
-      "pairComputer": "컴퓨터 페어링"
+      "pairComputer": "컴퓨터 페어링",
+      "onlineSummary": "{{total}}대 중 {{online}}대 온라인",
+      "drawerButton": "컴퓨터, {{total}}대 중 {{online}}대 온라인"
     },
     "appUpdateCard": {
       "dismissAccessibilityLabel": "Orca {{version}} 업데이트 알림 닫기",
@@ -2536,6 +2541,52 @@
     "activeAgents": {
       "heading": "활성",
       "seeAll": "모든 에이전트 보기"
+    },
+    "quickSession": {
+      "title": "새 세션",
+      "agentLabel": "에이전트",
+      "surfaceChat": "채팅",
+      "surfaceCli": "CLI",
+      "blankTerminal": "터미널",
+      "hostLabel": "컴퓨터",
+      "projectLabel": "프로젝트",
+      "searchProjects": "프로젝트 필터",
+      "loadingProjects": "프로젝트 불러오는 중…",
+      "noProjects": "이 컴퓨터에서 프로젝트를 찾지 못했습니다.",
+      "newWorktreeToggle": "새 Worktree",
+      "newWorktreeHint": "기본 체크아웃 대신 독립된 Git 브랜치를 만듭니다.",
+      "promptLabel": "첫 프롬프트 (선택 사항)",
+      "promptPlaceholder": "에이전트에게 요청할 내용을 입력하세요…",
+      "starting": "시작하는 중…",
+      "startAction": "세션 시작"
+    },
+    "sessions": {
+      "filterAllHosts": "전체",
+      "searchPlaceholder": "세션 검색",
+      "clearSearch": "검색 지우기",
+      "filterUnread": "읽지 않음",
+      "filterWorkers": "워커",
+      "filterBots": "봇",
+      "offlineAge": "오프라인 · {{age}}",
+      "swipeReopen": "다시 열기",
+      "reopenAction": "세션 다시 열기",
+      "swipeDone": "완료",
+      "markDoneAction": "완료로 표시",
+      "heading": "세션",
+      "toggleFilters": "세션 필터",
+      "noMatchesTitle": "일치하는 세션이 없습니다",
+      "allDoneTitle": "모두 완료됨",
+      "connectingTitle": "컴퓨터에 연결하는 중…",
+      "emptyTitle": "아직 세션이 없습니다",
+      "clearFilters": "필터 지우기",
+      "emptySubtitle": "+ 를 눌러 연결된 컴퓨터에서 세션을 시작하세요.",
+      "completedHeading": "완료됨 ({{count}})",
+      "markedDoneOne": "세션을 완료로 표시했습니다",
+      "markedDoneMany": "세션 {{count}}개를 완료로 표시했습니다",
+      "undo": "실행 취소",
+      "reopenedOne": "세션을 다시 열었습니다",
+      "reopenedMany": "세션 {{count}}개를 다시 열었습니다",
+      "markFinishedDone": "종료된 항목 완료 처리"
     }
   },
   "hooks": {
@@ -6178,7 +6229,6 @@
       "showWorkers": "워커 에이전트 표시",
       "unreadOnly": "읽지 않은 항목만",
       "markAllRead": "모두 읽은 것으로 표시",
-      "clearFinished": "완료된 항목 지우기",
       "more": "더 보기"
     },
     "search": {
@@ -6189,12 +6239,7 @@
       "failed": "실패",
       "working": "작업 중",
       "done": "완료",
-      "offline": "오프라인",
-      "offlineSeenAgo": "오프라인 · {{ago}} 전 확인",
-      "offlineSeenJustNow": "오프라인 · 방금 확인",
-      "seenAgo": "{{ago}} 전 확인",
-      "seenJustNow": "방금 확인",
-      "clear": "지우기"
+      "offline": "오프라인"
     },
     "swipe": {
       "read": "읽음",

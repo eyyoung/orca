@@ -2670,10 +2670,61 @@
         "items_other": "{{count}} элемента"
       },
       "pairComputer": "Сопрягите компьютер, чтобы увидеть здесь его ботов.",
-      "needsNewerOrca": "Для ботов нужна более новая версия."
+      "needsNewerOrca": "Для ботов нужна более новая версия.",
+      "hideExtra": "Скрыть неактивных ботов",
+      "showMore": "Показать ещё {{count}} ботов",
+      "activeChatsCount": "Чатов: {{count}}"
     },
     "computers": {
-      "pairComputer": "Сопрячь компьютер"
+      "pairComputer": "Сопрячь компьютер",
+      "onlineSummary": "{{online}} из {{total}} в сети",
+      "drawerButton": "Компьютеры, {{online}} из {{total}} в сети"
+    },
+    "quickSession": {
+      "title": "Новая сессия",
+      "agentLabel": "Агент",
+      "surfaceChat": "Чат",
+      "surfaceCli": "CLI",
+      "blankTerminal": "Терминал",
+      "hostLabel": "Компьютер",
+      "projectLabel": "Проект",
+      "searchProjects": "Фильтр проектов",
+      "loadingProjects": "Загрузка проектов…",
+      "noProjects": "На этом компьютере проекты не найдены.",
+      "newWorktreeToggle": "Новый worktree",
+      "newWorktreeHint": "Создать отдельную ветку Git вместо открытия основной копии.",
+      "promptLabel": "Начальный промпт (необязательно)",
+      "promptPlaceholder": "Попросите агента выполнить задачу…",
+      "starting": "Запуск…",
+      "startAction": "Начать сессию"
+    },
+    "sessions": {
+      "filterAllHosts": "Все",
+      "searchPlaceholder": "Поиск сессий",
+      "clearSearch": "Очистить поиск",
+      "filterUnread": "Непрочитанные",
+      "filterWorkers": "Воркеры",
+      "filterBots": "Боты",
+      "offlineAge": "Не в сети · {{age}}",
+      "swipeReopen": "Открыть",
+      "reopenAction": "Открыть сессию снова",
+      "swipeDone": "Готово",
+      "markDoneAction": "Отметить выполненной",
+      "heading": "Сессии",
+      "toggleFilters": "Фильтровать сессии",
+      "noMatchesTitle": "Подходящих сессий нет",
+      "allDoneTitle": "Всё выполнено",
+      "connectingTitle": "Подключение к компьютерам…",
+      "emptyTitle": "Сессий пока нет",
+      "clearFilters": "Сбросить фильтры",
+      "emptySubtitle": "Нажмите +, чтобы начать сессию на подключённом компьютере.",
+      "completedHeading": "Завершённые ({{count}})",
+      "markedDoneOne": "Сессия отмечена выполненной",
+      "markedDoneMany": "Выполнено сессий: {{count}}",
+      "undo": "Отменить",
+      "reopenedOne": "Сессия открыта снова",
+      "reopenedMany": "Повторно открыто сессий: {{count}}",
+      "markFinishedDone": "Завершить готовые"
     }
   },
   "hooks": {
@@ -9039,7 +9090,6 @@
       "showWorkers": "Показывать агентов-исполнителей",
       "unreadOnly": "Только непрочитанные",
       "markAllRead": "Отметить все прочитанными",
-      "clearFinished": "Убрать завершённые",
       "more": "Ещё"
     },
     "search": {
@@ -9050,12 +9100,7 @@
       "failed": "Ошибка",
       "working": "Работает",
       "done": "Готово",
-      "offline": "Не в сети",
-      "offlineSeenAgo": "Не в сети · был {{ago}} назад",
-      "offlineSeenJustNow": "Не в сети · был только что",
-      "seenAgo": "Был {{ago}} назад",
-      "seenJustNow": "Был только что",
-      "clear": "Убрать"
+      "offline": "Не в сети"
     },
     "swipe": {
       "read": "Прочитано",

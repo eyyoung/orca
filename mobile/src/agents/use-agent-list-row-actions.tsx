@@ -6,6 +6,9 @@ import { TransientToast, useTransientToast } from '../components/feedback/Transi
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useClipboardWriter } from '../platform/clipboard/clipboard'
 import { useOpenMobileSession } from '../session/use-open-mobile-session'
+import { useHomeSessionRowActions } from '../home/sessions/use-home-session-row-actions'
+import type { HomeGlobalSessionsHandle } from '../home/sessions/use-home-global-sessions'
+import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import type { HostProfile } from '../host-catalog/host-profile'
 import type { AgentActivityChange, AgentListRow } from './agent-list-rows'
 import type { AgentListRowHandlers } from './MobileAgentListRows'
@@ -21,13 +24,27 @@ export function useAgentListRowActions(
   applyActivity: (
     rows: readonly AgentListRow[],
     change: AgentActivityChange
-  ) => Promise<AgentActivityFailure[]>
+  ) => Promise<AgentActivityFailure[]>,
+  sessionOptions: {
+    globalSessions: HomeGlobalSessionsHandle
+    allClients: readonly { hostId: string; client: RpcClient }[]
+  }
 ) {
   const t = useMobileTranslation()
   const openMobileSession = useOpenMobileSession()
   const clipboard = useClipboardWriter()
-  const { message, showToast } = useTransientToast()
+  const { message, action, showToast, showActionToast } = useTransientToast()
   const [target, setTarget] = useState<AgentListRow | null>(null)
+  const clientByHostId = useMemo(
+    () => new Map(sessionOptions.allClients.map((entry) => [entry.hostId, entry.client])),
+    [sessionOptions.allClients]
+  )
+  const sessionActions = useHomeSessionRowActions({
+    globalSessions: sessionOptions.globalSessions,
+    clientByHostId,
+    showToast,
+    showActionToast
+  })
 
   const open = useCallback(
     (row: AgentListRow, withPane: boolean) =>
@@ -155,8 +172,9 @@ export function useAgentListRowActions(
         actions={target ? actions(target) : []}
         onClose={() => setTarget(null)}
       />
-      <TransientToast message={message} bottomInset={toastBottomInset} />
+      {sessionActions.sheet}
+      <TransientToast message={message} action={action} bottomInset={toastBottomInset} />
     </>
   )
-  return { handlers, sheet }
+  return { handlers, sessionHandlers: sessionActions.handlers, sheet }
 }

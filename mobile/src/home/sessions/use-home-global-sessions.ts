@@ -1,6 +1,7 @@
 // Multi-host Global Sessions hook for mobile Home: orchestrates live feeds, offline cache,
 // three-tier completion sync, filtering, 5s Undo, and held-order sorting for Stage 4 UI.
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { recomputeOn } from '../../hooks/recompute-on'
 import type { ConnectionState } from '../../transport/connection/connection-state'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import type { HostWorktreeInfo } from '../../worktree/catalog/home-worktree-info'
@@ -10,12 +11,13 @@ import {
   processHomeActivityMarksCoordinator
 } from './home-activity-marks-sync'
 import {
-  homeSessionTargetKey,
   type HomeGlobalSessionFilters,
   type HomeGlobalSessionItem,
   type HomeGlobalSessionsProjection,
   type HomeSessionCompletionTarget,
-  type HomeSessionCompletionUndoBatch
+  type HomeSessionCompletionUndoBatch,
+  type HomeSessionTarget,
+  homeSessionTargetKey
 } from './home-global-session-types'
 import {
   buildHomeActivityMarkDescriptors,
@@ -26,7 +28,9 @@ import { homeSessionTabsFeed } from './home-session-tabs-feed'
 import { hydrateHomeSessionsCache, processHomeSessionsCache } from './home-sessions-cache'
 import { projectHomeGlobalSessions } from './project-home-global-sessions'
 import { useHeldSessionOrder, useHomeSessionActions } from './use-home-session-actions'
-import { useHomeSessionTargetFeeds } from './use-home-session-target-feeds'
+import type { HomeSessionTargetFeeds } from './use-home-session-target-feeds'
+import type { Worktree } from '../../worktree/workspace-list/workspace-list-types'
+import type { HostCapsInfo } from './home-session-target-subscriptions'
 
 export { useHeldSessionOrder }
 
@@ -36,6 +40,7 @@ export type UseHomeGlobalSessionsArgs = Readonly<{
   hostStates: Readonly<Record<string, ConnectionState>>
   worktreeInfo: Readonly<Record<string, HostWorktreeInfo>>
   botsByHost?: Readonly<Record<string, HomeComputerBots | undefined>>
+  targetFeeds: HomeSessionTargetFeeds
   now: number
   subscribed: boolean
   initialFilters?: HomeGlobalSessionFilters
@@ -43,6 +48,10 @@ export type UseHomeGlobalSessionsArgs = Readonly<{
 
 export type HomeGlobalSessionsHandle = Readonly<{
   projection: HomeGlobalSessionsProjection
+  targets: readonly HomeSessionTarget[]
+  pairedCapsByHostId: ReadonlyMap<string, HostCapsInfo>
+  childCapsByTargetKey: ReadonlyMap<string, HostCapsInfo>
+  relayedWorktreesByTargetKey: ReadonlyMap<string, readonly Worktree[]>
   allSessions: readonly HomeGlobalSessionItem[]
   activeSessions: readonly HomeGlobalSessionItem[]
   completedSessions: readonly HomeGlobalSessionItem[]
@@ -75,10 +84,10 @@ export type HomeGlobalSessionsHandle = Readonly<{
 export function useHomeGlobalSessions(args: UseHomeGlobalSessionsArgs): HomeGlobalSessionsHandle {
   const {
     hosts,
-    homeHosts,
     hostStates,
     worktreeInfo,
     botsByHost,
+    targetFeeds,
     now,
     subscribed,
     initialFilters
@@ -111,13 +120,6 @@ export function useHomeGlobalSessions(args: UseHomeGlobalSessionsArgs): HomeGlob
     void hydrateHomeActivityMarks(hostIds)
   }, [hostIdsKey, hostIds])
 
-  const feeds = useHomeSessionTargetFeeds({
-    hosts,
-    homeHosts,
-    hostStates,
-    worktreeInfo,
-    subscribed
-  })
   const {
     targets,
     pairedCapsByHostId,
@@ -126,7 +128,7 @@ export function useHomeGlobalSessions(args: UseHomeGlobalSessionsArgs): HomeGlob
     relayedWorktreesByTargetKey,
     lineageByTargetKey,
     feedDataVersion
-  } = feeds
+  } = targetFeeds
 
   const targetsRef = useRef(targets)
   useEffect(() => {
@@ -145,31 +147,34 @@ export function useHomeGlobalSessions(args: UseHomeGlobalSessionsArgs): HomeGlob
   const actions = useHomeSessionActions(marksCoordinator)
   const botsByTargetKey = useMemo(() => buildHomeBotsByTargetKey(botsByHost), [botsByHost])
 
-  const liveSessionsByTargetKey = useMemo(() => {
-    void feedDataVersion
-    void marksVersion
-    return fuseAllLiveTargetGlobalSessions({
+  const liveSessionsByTargetKey = useMemo(
+    () =>
+      recomputeOn([feedDataVersion, marksVersion], () =>
+        fuseAllLiveTargetGlobalSessions({
+          targets,
+          worktreeInfo,
+          relayedWorktreesByTargetKey,
+          lineageByTargetKey,
+          botsByTargetKey,
+          getCompletedAt: (targetKey, paneKey) =>
+            marksCoordinator.getCompletedAt(targetKey, paneKey),
+          localLastSentAtByKey: actions.localLastSentAtByKey,
+          now
+        })
+      ),
+    [
+      feedDataVersion,
+      marksVersion,
       targets,
       worktreeInfo,
       relayedWorktreesByTargetKey,
       lineageByTargetKey,
       botsByTargetKey,
-      getCompletedAt: (targetKey, paneKey) => marksCoordinator.getCompletedAt(targetKey, paneKey),
-      localLastSentAtByKey: actions.localLastSentAtByKey,
+      actions.localLastSentAtByKey,
+      marksCoordinator,
       now
-    })
-  }, [
-    feedDataVersion,
-    marksVersion,
-    targets,
-    worktreeInfo,
-    relayedWorktreesByTargetKey,
-    lineageByTargetKey,
-    botsByTargetKey,
-    actions.localLastSentAtByKey,
-    marksCoordinator,
-    now
-  ])
+    ]
+  )
 
   useEffect(() => {
     if (!subscribed) {
@@ -210,23 +215,27 @@ export function useHomeGlobalSessions(args: UseHomeGlobalSessionsArgs): HomeGlob
     cacheStore
   ])
 
-  const projection = useMemo(() => {
-    void marksVersion
-    return projectHomeGlobalSessions({
+  const projection = useMemo(
+    () =>
+      recomputeOn([marksVersion], () =>
+        projectHomeGlobalSessions({
+          targets,
+          liveSessionsByTargetKey,
+          cachedTargetsByKey: cacheState.targetsByKey,
+          getCompletedAt: (targetKey, paneKey) =>
+            marksCoordinator.getCompletedAt(targetKey, paneKey),
+          filters
+        })
+      ),
+    [
       targets,
       liveSessionsByTargetKey,
-      cachedTargetsByKey: cacheState.targetsByKey,
-      getCompletedAt: (targetKey, paneKey) => marksCoordinator.getCompletedAt(targetKey, paneKey),
+      cacheState.targetsByKey,
+      marksVersion,
+      marksCoordinator,
       filters
-    })
-  }, [
-    targets,
-    liveSessionsByTargetKey,
-    cacheState.targetsByKey,
-    marksVersion,
-    marksCoordinator,
-    filters
-  ])
+    ]
+  )
 
   const activeSessions = useHeldSessionOrder(projection.activeSessions, orderHeld)
   const completedSessions = useHeldSessionOrder(projection.completedSessions, orderHeld)
@@ -247,6 +256,10 @@ export function useHomeGlobalSessions(args: UseHomeGlobalSessionsArgs): HomeGlob
   return useMemo(
     () => ({
       projection,
+      targets,
+      pairedCapsByHostId,
+      childCapsByTargetKey,
+      relayedWorktreesByTargetKey,
       allSessions: projection.allSessions,
       activeSessions,
       completedSessions,
@@ -267,6 +280,18 @@ export function useHomeGlobalSessions(args: UseHomeGlobalSessionsArgs): HomeGlob
       noteLocalSessionSent: actions.noteLocalSessionSent,
       refreshSessions
     }),
-    [projection, activeSessions, completedSessions, filters, actions, orderHeld, refreshSessions]
+    [
+      projection,
+      targets,
+      pairedCapsByHostId,
+      childCapsByTargetKey,
+      relayedWorktreesByTargetKey,
+      activeSessions,
+      completedSessions,
+      filters,
+      actions,
+      orderHeld,
+      refreshSessions
+    ]
   )
 }

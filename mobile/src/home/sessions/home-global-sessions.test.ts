@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentSessionStatusSummary } from '../../../../src/shared/agent-session/agent-session-wire'
 import { chatPaneKey } from '../../../../src/shared/agent-session/view/chat-pane-address'
 import {
@@ -331,9 +331,10 @@ describe('homeSessionTabsFeed subscribeAll + delta decoding + listAll fallback',
 
     const fallbackFeed = homeSessionTabsFeed(fallbackClient)
     const stopFallback = fallbackFeed.subscribe(() => {})
-    await new Promise((resolve) => setTimeout(resolve, 10))
+    await vi.waitFor(() => {
+      expect(fallbackFeed.getSnapshot().ready).toBe(true)
+    })
     expect(listAllCalls).toEqual(['session.tabs.listAll'])
-    expect(fallbackFeed.getSnapshot().ready).toBe(true)
     expect(fallbackFeed.getSnapshot().snapshotsByWorktree.get('wt-2')?.tabs).toHaveLength(1)
     stopFallback()
   })

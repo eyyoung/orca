@@ -2527,10 +2527,61 @@
         "items_other": "{{count}} 件のアイテム"
       },
       "pairComputer": "コンピュータとペアリングすると、そのコンピュータのボットがここに表示されます。",
-      "needsNewerOrca": "ボットを使うには、バージョンの更新が必要です。"
+      "needsNewerOrca": "ボットを使うには、バージョンの更新が必要です。",
+      "hideExtra": "待機中の Bot を折りたたむ",
+      "showMore": "残り {{count}} 件の Bot を表示",
+      "activeChatsCount": "{{count}} 件のチャット"
     },
     "computers": {
-      "pairComputer": "コンピュータをペアリング"
+      "pairComputer": "コンピュータをペアリング",
+      "onlineSummary": "{{online}}/{{total}} 台オンライン",
+      "drawerButton": "コンピューター、{{online}}/{{total}} 台オンライン"
+    },
+    "quickSession": {
+      "title": "新しいセッション",
+      "agentLabel": "Agent",
+      "surfaceChat": "チャット",
+      "surfaceCli": "CLI",
+      "blankTerminal": "ターミナル",
+      "hostLabel": "コンピューター",
+      "projectLabel": "プロジェクト",
+      "searchProjects": "プロジェクトを絞り込み",
+      "loadingProjects": "プロジェクトを読み込み中…",
+      "noProjects": "このコンピューターにプロジェクトがありません。",
+      "newWorktreeToggle": "新しい Worktree",
+      "newWorktreeHint": "メインのチェックアウトではなく独立した Git ブランチを作成します。",
+      "promptLabel": "最初のプロンプト（任意）",
+      "promptPlaceholder": "Agent に依頼する内容を入力…",
+      "starting": "起動中…",
+      "startAction": "セッションを開始"
+    },
+    "sessions": {
+      "filterAllHosts": "すべて",
+      "searchPlaceholder": "セッションを検索",
+      "clearSearch": "検索をクリア",
+      "filterUnread": "未読",
+      "filterWorkers": "ワーカー",
+      "filterBots": "Bot",
+      "offlineAge": "オフライン · {{age}}",
+      "swipeReopen": "再開",
+      "reopenAction": "セッションを再開",
+      "swipeDone": "完了",
+      "markDoneAction": "完了にする",
+      "heading": "セッション",
+      "toggleFilters": "セッションを絞り込み",
+      "noMatchesTitle": "一致するセッションがありません",
+      "allDoneTitle": "すべて完了しました",
+      "connectingTitle": "コンピューターに接続中…",
+      "emptyTitle": "セッションはまだありません",
+      "clearFilters": "フィルターをクリア",
+      "emptySubtitle": "+ をタップして接続中のコンピューターでセッションを開始します。",
+      "completedHeading": "完了 ({{count}})",
+      "markedDoneOne": "セッションを完了にしました",
+      "markedDoneMany": "{{count}} 件のセッションを完了にしました",
+      "undo": "元に戻す",
+      "reopenedOne": "セッションを再開しました",
+      "reopenedMany": "{{count}} 件のセッションを再開しました",
+      "markFinishedDone": "終了済みを完了にする"
     }
   },
   "hooks": {
@@ -6145,7 +6196,6 @@
       "showWorkers": "ワーカー Agent を表示",
       "unreadOnly": "未読のみ",
       "markAllRead": "すべて既読にする",
-      "clearFinished": "完了済みをクリア",
       "more": "その他"
     },
     "search": {
@@ -6156,12 +6206,7 @@
       "failed": "失敗",
       "working": "作業中",
       "done": "完了",
-      "offline": "オフライン",
-      "offlineSeenAgo": "オフライン · 最終確認 {{ago}}前",
-      "offlineSeenJustNow": "オフライン · 最終確認 たった今",
-      "seenAgo": "最終確認 {{ago}}前",
-      "seenJustNow": "最終確認 たった今",
-      "clear": "クリア"
+      "offline": "オフライン"
     },
     "swipe": {
       "read": "既読",

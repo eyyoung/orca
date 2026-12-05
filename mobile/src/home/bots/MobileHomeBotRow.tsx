@@ -1,44 +1,46 @@
 import { memo, useMemo } from 'react'
-import { botHomeWorktreeId } from '../../bots/host-bots-read'
-import { mobileBotRowLimitText } from '../../bots/mobile-bot-row-line'
-import { useMobileBotUsageLimitStop } from '../../bots/use-mobile-bot-usage-limit-stop'
-import { useSharedNowSnapshot } from '../../hooks/use-now'
+import { Text, View } from 'react-native'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../src/shared/execution-host/execution-host'
 import { mobileBotAvatarSource } from '../../bots/host-bot-row-facts'
+import { botHomeWorktreeId } from '../../bots/host-bots-read'
+import { mobileBotRowLimitText } from '../../bots/mobile-bot-row-line'
 import { MobileBotFaceStack } from '../../bots/MobileBotFaceStack'
 import { MobileBotRowView } from '../../bots/MobileBotHomeRow'
 import {
   MobileBotNeedsYouCount,
   MobileBotRowAvatar,
-  MobileBotRowStatus
+  MobileBotRowStatus,
+  MobileBotUpNextCount
 } from '../../bots/MobileBotRowBadges'
+import { MobileConnectorSourceIcon } from '../../bots/MobileConnectorSourceIcon'
+import { useMobileBotUsageLimitStop } from '../../bots/use-mobile-bot-usage-limit-stop'
+import { useSharedNowSnapshot } from '../../hooks/use-now'
 import { intlLocaleFor } from '../../i18n/ui-intl-locale'
 import { useMobileTranslation, useMobileUiLocale } from '../../i18n/use-mobile-translation'
+import { radii, spacing, type } from '../../theme/mobile-theme'
+import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import type { HomeBotRow } from './home-bot-rows'
 
 const keepNow = (now: number): number => now
 const noClock = (): number => 0
 
-/** A bot or room on Home: the computer's Bots row. */
+/** A bot or room on Home: full desktop-parity status dot, badges, channel icon, and host label. */
 export const MobileHomeBotRow = memo(function MobileHomeBotRow(props: {
   row: HomeBotRow
   divider: boolean
-  /** It sits on Feed's grouped panel, which its status ring matches. */
   grouped?: boolean
-  /** Another row in its list has the same name on another computer, so its line names its own. */
   nameComputer?: boolean
   onOpen: (row: HomeBotRow) => void
 }) {
   const colors = useMobileColors()
+  const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const intlLocale = intlLocaleFor(useMobileUiLocale())
   const { row } = props
   const surface = props.grouped ? colors.sheetGroup : undefined
-  // A kept row (no dot) isn't live, and a server's sessions aren't on its paired computer's feed.
   const live =
     row.kind === 'bot' && row.dot !== null && row.executionHost === LOCAL_EXECUTION_HOST_ID
-  // Only a live row's stop can end, so only it redraws on the clock.
   const now = useSharedNowSnapshot(60_000, live ? keepNow : noClock)
   const homeId = row.kind === 'bot' ? botHomeWorktreeId(row.bot) : null
   const workspaceIds = useMemo(() => (homeId ? [homeId] : []), [homeId])
@@ -54,6 +56,23 @@ export const MobileHomeBotRow = memo(function MobileHomeBotRow(props: {
           intlLocale
         )
       : null
+  const showHost = props.nameComputer === true || (row.kind === 'bot' && row.isRelayed)
+  const previewText = showHost
+    ? [row.hostLabel, limitText ?? row.preview].filter(Boolean).join(' · ')
+    : (limitText ?? row.preview)
+  const placeSource =
+    limitText === null && row.kind === 'bot' && !row.offline ? row.placeSource : null
+  const workerPillText =
+    row.kind === 'bot' && !row.offline
+      ? row.activeWorkersCount > 0
+        ? row.activeWorkersCount === 1
+          ? t('agents.list.workers_one', '{{count}} worker', { count: row.activeWorkersCount })
+          : t('agents.list.workers_other', '{{count}} workers', { count: row.activeWorkersCount })
+        : row.activeChatsCount > 1
+          ? t('home.bots.activeChatsCount', '{{count}} chats', { count: row.activeChatsCount })
+          : null
+      : null
+
   return (
     <MobileBotRowView
       avatar={
@@ -73,26 +92,38 @@ export const MobileHomeBotRow = memo(function MobileHomeBotRow(props: {
       }
       title={row.title}
       unread={row.unread}
-      preview={
-        props.nameComputer
-          ? [row.hostLabel, limitText ?? row.preview].filter(Boolean).join(' · ')
-          : (limitText ?? row.preview)
+      preview={previewText}
+      previewLeading={
+        placeSource ? <MobileConnectorSourceIcon source={placeSource} size={12} /> : undefined
       }
       asking={limitText === null && row.kind === 'bot' && row.asking}
       age={row.age}
       dimmed={row.offline === true || (row.kind === 'bot' && row.bot.paused)}
       divider={props.divider}
       onPress={() => props.onOpen(row)}
-      titleTrailing={row.needsYou > 0 ? <MobileBotNeedsYouCount count={row.needsYou} /> : null}
+      titleTrailing={
+        <>
+          {row.unread ? <View style={styles.unreadDot} /> : null}
+          {workerPillText ? (
+            <View style={styles.activityPill}>
+              <Text style={styles.activityPillText} numberOfLines={1}>
+                {workerPillText}
+              </Text>
+            </View>
+          ) : null}
+          {row.kind === 'bot' && row.upNext > 0 ? (
+            <MobileBotUpNextCount count={row.upNext} />
+          ) : null}
+          {row.needsYou > 0 ? <MobileBotNeedsYouCount count={row.needsYou} /> : null}
+        </>
+      }
     />
   )
 })
 
-/** Home's bot rows, kept from redrawing while their list is unchanged. */
 export const MobileHomeBotRows = memo(function MobileHomeBotRows(props: {
   rows: readonly HomeBotRow[]
   grouped?: boolean
-  /** Keys of the rows whose line names their computer. */
   nameComputer?: ReadonlySet<string>
   onOpen: (row: HomeBotRow) => void
 }) {
@@ -108,13 +139,11 @@ export const MobileHomeBotRows = memo(function MobileHomeBotRows(props: {
   ))
 })
 
-/** More than one computer's rows: stops at the second computer it meets. */
 export function spansComputers(rows: readonly HomeBotRow[]): boolean {
   const first = rows[0]?.placeKey
   return rows.some((row) => row.placeKey !== first)
 }
 
-/** The rows' computers, in the order their first rows come. */
 export function homeBotRowsByComputer(
   rows: readonly HomeBotRow[]
 ): { placeKey: string; label: string; rows: HomeBotRow[] }[] {
@@ -129,3 +158,23 @@ export function homeBotRowsByComputer(
   }
   return [...byPlace.values()]
 }
+
+const stylesSheet = themedStyleSheet((colors) => ({
+  unreadDot: {
+    width: 7,
+    height: 7,
+    borderRadius: radii.pill,
+    backgroundColor: colors.statusAmber
+  },
+  activityPill: {
+    paddingHorizontal: spacing.xsm,
+    paddingVertical: 1,
+    borderRadius: radii.pill,
+    backgroundColor: colors.bgRaised
+  },
+  activityPillText: {
+    ...type.meta,
+    color: colors.textSecondary,
+    fontVariant: ['tabular-nums']
+  }
+}))
