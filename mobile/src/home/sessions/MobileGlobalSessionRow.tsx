@@ -23,6 +23,7 @@ import {
 import { areStructurallyEqual } from '../../worktree/catalog/structural-equality'
 import { homeListStylesSheet } from '../home-list-styles'
 import type { HomeGlobalSessionItem } from './home-global-session-types'
+import { formatMobileSessionMeta } from './home-session-worktree-meta'
 import type { HomeGlobalSessionRowHandlers } from './use-home-session-row-actions'
 
 const GLYPH_STATUS: Record<AgentListStatus, AgentSpinnerStatus> = {
@@ -43,6 +44,7 @@ export type MobileGlobalSessionRowProps = Readonly<{
   item: HomeGlobalSessionItem
   now: number
   showHost: boolean
+  showProject?: boolean
   handlers: HomeGlobalSessionRowHandlers
   onSwipeOpenChange?: (open: boolean) => void
 }>
@@ -50,7 +52,7 @@ export type MobileGlobalSessionRowProps = Readonly<{
 export const MobileGlobalSessionRow = memo(function MobileGlobalSessionRow(
   props: MobileGlobalSessionRowProps
 ) {
-  const { item, now, showHost, handlers, onSwipeOpenChange } = props
+  const { item, now, showHost, showProject = true, handlers, onSwipeOpenChange } = props
   const t = useMobileTranslation()
   const colors = useMobileColors()
   const homeListStyles = useThemedStyles(homeListStylesSheet)
@@ -77,8 +79,8 @@ export const MobileGlobalSessionRow = memo(function MobileGlobalSessionRow(
       ? t('home.sessions.offlineAge', 'Offline · {{age}}', { age })
       : t('agents.sections.offline', 'Offline')
     : age
-  const metaParts = [item.worktreeSubLabel, showHost ? item.hostLabel : null].filter(Boolean)
-  const metaText = metaParts.join(' · ')
+  const meta = formatMobileSessionMeta(item, { showProject, showHost })
+  const metaText = meta.fullText
   const glyphStatus: AgentSpinnerStatus | null = item.stale
     ? null
     : item.isCompleted
@@ -201,9 +203,13 @@ export const MobileGlobalSessionRow = memo(function MobileGlobalSessionRow(
               ) : item.agentType ? (
                 <MobileAgentIcon agentId={item.agentType} size={13} />
               ) : null}
-              <Text style={styles.meta} numberOfLines={1}>
-                {metaText}
-              </Text>
+              {metaText ? (
+                <Text style={styles.meta} numberOfLines={1}>
+                  {meta.ownerLabel ? <Text style={styles.metaOwner}>{meta.ownerLabel}</Text> : null}
+                  {meta.ownerLabel && meta.trailingText ? ' · ' : ''}
+                  {meta.trailingText}
+                </Text>
+              ) : null}
               {unread ? (
                 <View style={styles.unreadTrailing}>
                   <Bell size={11} color={colors.statusAmber} fill={colors.statusAmber} />
@@ -238,6 +244,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
   stateFailed: { color: colors.statusRed, fontWeight: '600' },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
   meta: { ...type.meta, flexShrink: 1, color: colors.textMuted },
+  metaOwner: { fontWeight: '500', color: colors.textSecondary },
   unreadTrailing: {
     flexDirection: 'row',
     alignItems: 'center',

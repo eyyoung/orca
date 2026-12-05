@@ -7,6 +7,7 @@ import {
 } from '../../../../src/shared/agent-session/view/chat-pane-address'
 import { terminalTabPaneKey } from '../../../../src/shared/remote-runtime/session-graph/session-tab-pane-key'
 import { parsePaneKey } from '../../../../src/shared/workspace-layout/stable-pane-id'
+import { worktreeIdentityKey } from '../../../../src/shared/worktree/id'
 import type { RuntimeWorktreeAgentRow } from '../../../../src/shared/worktree/catalog/runtime-worktree-contracts'
 import { agentListPreview, agentListTitle } from '../../agents/agent-list-row-text'
 import { agentStatusGroup, listedAgentVerdict } from '../../agents/agent-list-rows'
@@ -59,18 +60,49 @@ export function fuseTargetGlobalSessions(
   const { target, tabsSnapshot, worktrees } = input
 
   const worktreesById = new Map<string, Worktree>()
+  const worktreesByIdentityKey = new Map<string, Worktree>()
   const worktreeAgentsByPaneKey = new Map<
     string,
     { worktree: Worktree; agent: RuntimeWorktreeAgentRow }
   >()
+  const registerPriorWorktreeIds = (worktree: Worktree): void => {
+    for (const priorId of worktree.priorWorktreeIds ?? []) {
+      if (!worktreesById.has(priorId)) {
+        worktreesById.set(priorId, worktree)
+      }
+      const priorKey = worktreeIdentityKey(priorId)
+      if (!worktreesByIdentityKey.has(priorKey)) {
+        worktreesByIdentityKey.set(priorKey, worktree)
+      }
+    }
+  }
+  const archivedWorktrees: Worktree[] = []
   for (const worktree of worktrees) {
     if (worktree.isArchived === true) {
+      archivedWorktrees.push(worktree)
       continue
     }
     worktreesById.set(worktree.worktreeId, worktree)
+    worktreesByIdentityKey.set(worktreeIdentityKey(worktree.worktreeId), worktree)
     for (const agent of worktree.agents ?? []) {
       worktreeAgentsByPaneKey.set(agent.paneKey, { worktree, agent })
     }
+  }
+  for (const worktree of worktrees) {
+    if (worktree.isArchived !== true) {
+      registerPriorWorktreeIds(worktree)
+    }
+  }
+  // Keep archived rows for metadata lookup only so tabs in archived workspaces retain repo/displayName.
+  for (const worktree of archivedWorktrees) {
+    if (!worktreesById.has(worktree.worktreeId)) {
+      worktreesById.set(worktree.worktreeId, worktree)
+    }
+    const identityKey = worktreeIdentityKey(worktree.worktreeId)
+    if (!worktreesByIdentityKey.has(identityKey)) {
+      worktreesByIdentityKey.set(identityKey, worktree)
+    }
+    registerPriorWorktreeIds(worktree)
   }
 
   const ctx: SessionBuildContext = {
@@ -87,6 +119,7 @@ export function fuseTargetGlobalSessions(
     structuredStatusBySessionId: input.structuredStatusBySessionId,
     structuredNamesBySessionId: input.structuredNamesBySessionId,
     worktreesById,
+    worktreesByIdentityKey,
     worktreeAgentsByPaneKey,
     lineage: input.lineage,
     botByHomeWorktreeId: input.botByHomeWorktreeId ?? new Map<string, HomeAgentBot>(),
@@ -129,11 +162,17 @@ export function fuseTargetGlobalSessions(
     }
   }
 
+  const snapshotIdentityKeys = snapshotsByWorktree
+    ? new Set([...snapshotsByWorktree.keys()].map(worktreeIdentityKey))
+    : null
+
   for (const [paneKey, { worktree, agent }] of worktreeAgentsByPaneKey) {
     if (
       seenPaneKeys.has(paneKey) ||
       tabsAuthoritative ||
-      (snapshotsByWorktree && snapshotsByWorktree.has(worktree.worktreeId))
+      (snapshotsByWorktree &&
+        (snapshotsByWorktree.has(worktree.worktreeId) ||
+          snapshotIdentityKeys?.has(worktreeIdentityKey(worktree.worktreeId))))
     ) {
       continue
     }

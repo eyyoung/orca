@@ -8,11 +8,7 @@ import {
 } from '../../../../src/shared/agent-status/presentation/agent-list-status'
 import { getAgentRowPrimaryText } from '../../../../src/shared/agent-status/presentation/agent-row-primary-text'
 import { formatAgentTypeLabel } from '../../../../src/shared/agent-status/presentation/agent-type-label'
-import {
-  dedupeGlobalSessionPreview,
-  formatGlobalSessionWorktreeSubLabel,
-  getGlobalSessionWorkspaceTitle
-} from '../../../../src/shared/sessions/global-session-display'
+import { dedupeGlobalSessionPreview } from '../../../../src/shared/sessions/global-session-display'
 import {
   computeReopenActivityAt,
   computeSessionSortAt,
@@ -33,16 +29,18 @@ import {
   type HomeSessionTarget
 } from './home-global-session-types'
 import type { HomeTargetLineageSnapshot } from './home-session-targets'
+import { buildWorktreeMeta } from './home-session-worktree-meta'
 import {
   agentEntryToTimestamps,
   resolveAgentType,
-  resolveBotForWorktree,
   resolveStructuredPreview,
   resolveTerminalStatus,
   resolveTerminalTitle,
   structuredSummaryToStatus,
   structuredSummaryToTimestamps
 } from './home-target-session-fields'
+
+export { buildWorktreeMeta }
 
 export type TargetSessionBase = Readonly<{
   targetKey: string
@@ -60,6 +58,7 @@ export type SessionBuildContext = Readonly<{
   structuredStatusBySessionId: AgentSessionStatusSnapshot
   structuredNamesBySessionId?: AgentSessionConversationNames
   worktreesById: ReadonlyMap<string, Worktree>
+  worktreesByIdentityKey?: ReadonlyMap<string, Worktree>
   worktreeAgentsByPaneKey: ReadonlyMap<
     string,
     { worktree: Worktree; agent: RuntimeWorktreeAgentRow }
@@ -70,48 +69,6 @@ export type SessionBuildContext = Readonly<{
   localLastSentAtByKey?: ReadonlyMap<string, number>
   now: number
 }>
-
-export function buildWorktreeMeta(
-  ctx: SessionBuildContext,
-  worktreeId: string,
-  fallbackWorktree?: Worktree
-) {
-  const wt = ctx.worktreesById.get(worktreeId) ?? fallbackWorktree
-  const worktreeDisplayName = wt?.displayName ?? ''
-  const repo = wt?.repo ?? ''
-  const branch = wt?.branch ?? ''
-  const isMainWorktree = wt?.isMainWorktree === true
-  const isFolderWorkspace = wt?.workspaceKind === 'folder-workspace'
-  const workspaceTitle = getGlobalSessionWorkspaceTitle({
-    displayName: worktreeDisplayName,
-    branch
-  })
-  const { isBotSession, bot } = resolveBotForWorktree(
-    worktreeId,
-    ctx.worktreesById,
-    ctx.botByHomeWorktreeId,
-    ctx.lineage
-  )
-  return {
-    worktreeDisplayName,
-    repo,
-    branch,
-    isMainWorktree,
-    isFolderWorkspace,
-    workspaceTitle,
-    isBotSession,
-    bot,
-    worktreeSubLabel: formatGlobalSessionWorktreeSubLabel({
-      workspaceTitle,
-      branch,
-      isMainWorktree,
-      repo: repo ? { displayName: repo, isFolder: isFolderWorkspace } : null,
-      isBotSession,
-      botName: bot?.name ?? null
-    }),
-    worktreeCreatedAt: wt?.createdAt ?? 0
-  }
-}
 
 export function finalizeTargetSessionItem(
   ctx: SessionBuildContext,

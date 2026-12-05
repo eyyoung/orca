@@ -22,7 +22,8 @@ import {
 import {
   buildHomeActivityMarkDescriptors,
   buildHomeBotsByTargetKey,
-  fuseAllLiveTargetGlobalSessions
+  fuseAllLiveTargetGlobalSessions,
+  hasLoadedTargetWorktrees
 } from './home-global-sessions-inputs'
 import { homeSessionTabsFeed } from './home-session-tabs-feed'
 import { hydrateHomeSessionsCache, processHomeSessionsCache } from './home-sessions-cache'
@@ -182,7 +183,11 @@ export function useHomeGlobalSessions(args: UseHomeGlobalSessionsArgs): HomeGlob
     }
     for (const target of targets) {
       const live = liveSessionsByTargetKey.get(target.targetKey)
-      if (!live) {
+      // Wait for worktree.ps / relayed rows before persisting so a fast tabs census never caches blank repo names.
+      if (
+        !live ||
+        !hasLoadedTargetWorktrees({ target, worktreeInfo, relayedWorktreesByTargetKey })
+      ) {
         continue
       }
       cacheStore.recordLiveTargetSessions({
@@ -210,6 +215,8 @@ export function useHomeGlobalSessions(args: UseHomeGlobalSessionsArgs): HomeGlob
     subscribed,
     targets,
     liveSessionsByTargetKey,
+    worktreeInfo,
+    relayedWorktreesByTargetKey,
     relayedHostsByPairedHostId,
     hostStates,
     cacheStore

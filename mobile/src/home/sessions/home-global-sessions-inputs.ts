@@ -70,6 +70,16 @@ export function buildHomeBotsByTargetKey(
   return byTarget
 }
 
+export function hasLoadedTargetWorktrees(args: {
+  target: Pick<HomeSessionTarget, 'targetKey' | 'hostId' | 'isRelayed'>
+  worktreeInfo: Readonly<Record<string, HostWorktreeInfo>>
+  relayedWorktreesByTargetKey: ReadonlyMap<string, readonly Worktree[]>
+}): boolean {
+  return args.target.isRelayed
+    ? args.relayedWorktreesByTargetKey.has(args.target.targetKey)
+    : args.worktreeInfo[args.target.hostId]?.rows !== undefined
+}
+
 export function fuseAllLiveTargetGlobalSessions(args: {
   targets: readonly HomeSessionTarget[]
   worktreeInfo: Readonly<Record<string, HostWorktreeInfo>>

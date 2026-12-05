@@ -13,6 +13,7 @@ import { sessionWriteUnreadReplySchema } from '../../transport/rpc/rpc-uninterpr
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import { scopeRpcClientToExecutionHost } from '../../worktree/execution-hosts/execution-host-scoped-rpc-client'
 import type { HomeGlobalSessionItem } from './home-global-session-types'
+import { formatMobileSessionMeta } from './home-session-worktree-meta'
 import {
   buildHomeSessionRouteParams,
   toHomeSessionCompletionTarget
@@ -223,7 +224,10 @@ export function useHomeSessionRowActions(args: {
       visible={target !== null}
       title={target?.title}
       message={
-        target ? [target.worktreeSubLabel, target.hostLabel].filter(Boolean).join(' · ') : undefined
+        target
+          ? formatMobileSessionMeta(target, { showProject: true, showHost: true }).fullText ||
+            undefined
+          : undefined
       }
       actions={target ? actions(target) : []}
       onClose={() => setTarget(null)}

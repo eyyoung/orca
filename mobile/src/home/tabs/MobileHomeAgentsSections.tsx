@@ -30,7 +30,11 @@ export function MobileHomeAgentsSections(props: {
   const styles = useThemedStyles(stylesSheet)
   const homeListStyles = useThemedStyles(homeListStylesSheet)
 
-  const renderRowGroup = (items: readonly HomeGlobalSessionItem[], showHost: boolean) =>
+  const renderRowGroup = (
+    items: readonly HomeGlobalSessionItem[],
+    showHost: boolean,
+    showProject = true
+  ) =>
     items.map((item, index) => (
       <Fragment key={item.key}>
         {index > 0 ? <View style={homeListStyles.separator} /> : null}
@@ -38,6 +42,7 @@ export function MobileHomeAgentsSections(props: {
           item={item}
           now={props.now}
           showHost={showHost}
+          showProject={showProject}
           handlers={props.sessionHandlers}
         />
       </Fragment>
@@ -57,7 +62,7 @@ export function MobileHomeAgentsSections(props: {
             }
           />
           <View style={homeListStyles.group}>
-            {renderRowGroup(section.rows, section.nameDesktop)}
+            {renderRowGroup(section.rows, section.nameDesktop, section.kind !== 'project')}
             {section.idleRows && section.idleRows.length > 0 ? (
               <>
                 {section.rows.length > 0 ? <View style={homeListStyles.separator} /> : null}
@@ -81,7 +86,11 @@ export function MobileHomeAgentsSections(props: {
                 {props.idleOpen ? (
                   <>
                     <View style={homeListStyles.separator} />
-                    {renderRowGroup(section.idleRows, section.nameDesktop)}
+                    {renderRowGroup(
+                      section.idleRows,
+                      section.nameDesktop,
+                      section.kind !== 'project'
+                    )}
                   </>
                 ) : null}
               </>
