@@ -48,6 +48,7 @@ import { homeWorktreeRead } from './home-worktree-read'
 import { useHomeUnreachableHosts } from './use-home-unreachable-hosts'
 import { useMobileHomeHostConnections } from './use-mobile-home-host-connections'
 import { useHomeActiveAgents } from './use-home-active-agents'
+import { useHomeGlobalSessions } from './sessions/use-home-global-sessions'
 
 export type MobileHomeData = ReturnType<typeof useMobileHomeData>
 
@@ -278,15 +279,16 @@ export function useMobileHomeData() {
     hostAttempts,
     unreachableHosts
   )
-  const { bots, botsByHost } = useHomeBots({
+  const homeFeedInputs = {
     homeHosts,
     hosts: sortedHosts,
     hostStates,
-    unreachableHosts,
     worktreeInfo,
     now,
     subscribed: homeFocused
-  })
+  }
+  const { bots, botsByHost } = useHomeBots({ ...homeFeedInputs, unreachableHosts })
+  const globalSessions = useHomeGlobalSessions({ ...homeFeedInputs, botsByHost })
 
   return {
     ...connections,
@@ -296,6 +298,7 @@ export function useMobileHomeData() {
     activeRowsExpected,
     bots,
     botsByHost,
+    globalSessions,
     agentList,
     agentsNeedingYou,
     connectedHosts,

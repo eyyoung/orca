@@ -116,11 +116,19 @@ export function createMobileRpcSurfaceRuntime() {
   const linearAddIssueComment: MobileRpcMock = vi
     .fn()
     .mockResolvedValue({ ok: true, id: 'comment-1' })
+  let persistedUi: Record<string, unknown> = {}
+  const uiStore = {
+    getUI: () => persistedUi,
+    updateUI: (updates: Record<string, unknown>) => {
+      persistedUi = { ...persistedUi, ...updates }
+    }
+  }
   const runtime = {
     configureNotificationDismissalStore: () => {},
     getRuntimeId: () => 'test-runtime',
     getStartedAt: () => 1,
     machineNameReady: async () => undefined,
+    requireStore: () => uiStore,
     getStatus,
     pushRuntimeGit,
     selectClaudeAccount,

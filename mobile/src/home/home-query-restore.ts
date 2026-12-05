@@ -15,6 +15,8 @@ import {
   homeWorktreeCountsQuery,
   type HomeWorktreeCounts
 } from '../worktree/catalog/home-host-worktree-fetch'
+import { hydrateHomeActivityMarks } from './sessions/home-activity-marks-sync'
+import { hydrateHomeSessionsCache } from './sessions/home-sessions-cache'
 
 // Where Home kept its counts before the device store: read once to seed the store, then removed.
 const LEGACY_SNAPSHOT_KEY = 'orca:home-snapshot:v1'
@@ -116,7 +118,9 @@ export async function restoreHomeQueries(
   const [storeReady, legacy] = await Promise.all([
     nativeQueryStoreReady(),
     readLegacySnapshot(),
-    restored
+    restored,
+    hydrateHomeSessionsCache(hostIds).catch(() => undefined),
+    hydrateHomeActivityMarks(hostIds).catch(() => undefined)
   ])
   if (storeReady && legacy) {
     seedFromLegacySnapshot(queryClient, legacy, hostIds)

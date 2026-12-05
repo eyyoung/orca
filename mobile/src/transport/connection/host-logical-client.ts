@@ -1,5 +1,7 @@
 import { AppState, Platform } from 'react-native'
 import { setKeptBotsRevoked } from '../../bots/kept-server-bot-listings'
+import { forgetHomeActivityMarks } from '../../home/sessions/home-activity-marks-sync'
+import { forgetHomeSessionsCache } from '../../home/sessions/home-sessions-cache'
 import { processDeviceStore } from '../../device-store/device-store'
 import { connect } from '../rpc/direct-rpc-connect'
 import type { RpcClient } from '../rpc/rpc-client-contract'
@@ -53,6 +55,8 @@ export function openHostLogicalClient(
     setKeptBotsRevoked(host.id, revoked)
     setHostPairingRefused(host.id, revoked)
     if (revoked) {
+      forgetHomeSessionsCache(host.id)
+      forgetHomeActivityMarks(host.id)
       void store.wipeHost(host.id, ['cache']).catch(() => undefined)
     }
   })

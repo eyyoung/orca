@@ -8,23 +8,17 @@ import {
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
 import { isFolderRepo } from '../../../../../shared/repository/repo-kind'
+import {
+  dedupeGlobalSessionPreview,
+  formatGlobalSessionWorktreeSubLabel,
+  shouldFallbackGlobalSessionPreviewToStatus
+} from '../../../../../shared/sessions/global-session-display'
 import type { GlobalSessionItem } from '../projection/global-session-types'
 
 export type GlobalSessionCopyTarget = {
   key: 'path' | 'title'
   label: string
   value: string
-}
-
-function normalizeLabel(value: string): string {
-  return value.trim().toLowerCase().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ')
-}
-
-function stripInlineMarkdown(value: string): string {
-  return value
-    .replace(/`|\*\*/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
 }
 
 /**
@@ -36,32 +30,16 @@ function stripInlineMarkdown(value: string): string {
 export function getGlobalSessionWorktreeSubLabel(
   session: Pick<GlobalSessionItem, 'worktree' | 'repo' | 'isBotSession' | 'bot'>
 ): string | null {
-  const workspaceLabel = getActivityThreadWorkspaceTitle(session.worktree).trim()
-  if (session.isBotSession && session.bot) {
-    if (!workspaceLabel || normalizeLabel(workspaceLabel) === normalizeLabel(session.bot.name)) {
-      return null
-    }
-    return workspaceLabel
-  }
-  if (!session.repo) {
-    return workspaceLabel || null
-  }
-  if (isFolderRepo(session.repo)) {
-    return workspaceLabel &&
-      normalizeLabel(workspaceLabel) !== normalizeLabel(session.repo.displayName)
-      ? workspaceLabel
-      : null
-  }
-  if (session.worktree.isMainWorktree) {
-    return null
-  }
-  if (
-    !workspaceLabel ||
-    normalizeLabel(workspaceLabel) === normalizeLabel(session.repo.displayName)
-  ) {
-    return session.worktree.branch?.trim() || null
-  }
-  return workspaceLabel
+  return formatGlobalSessionWorktreeSubLabel({
+    workspaceTitle: getActivityThreadWorkspaceTitle(session.worktree),
+    branch: session.worktree.branch,
+    isMainWorktree: session.worktree.isMainWorktree,
+    repo: session.repo
+      ? { displayName: session.repo.displayName, isFolder: isFolderRepo(session.repo) }
+      : null,
+    isBotSession: session.isBotSession,
+    botName: session.bot?.name ?? null
+  })
 }
 
 /** Remote host label for SSH / WSL / Runtime sessions; local sessions return null. */
@@ -106,24 +84,18 @@ export function getGlobalSessionPreviewLine(
   >,
   t: Translate = translate
 ): string {
-  const cleaned = stripInlineMarkdown(session.preview)
-  const workspaceLabel = getActivityThreadWorkspaceTitle(session.worktree)
-  const identities = [session.title, workspaceLabel, session.repo?.displayName ?? ''].map(
-    normalizeLabel
-  )
-  if (
-    cleaned &&
-    session.status !== 'unverifiable' &&
-    !identities.includes(normalizeLabel(cleaned))
-  ) {
-    return cleaned
+  const deduped = dedupeGlobalSessionPreview({
+    title: session.title,
+    preview: session.preview,
+    status: session.status,
+    needsAttention: session.needsAttention,
+    workspaceTitle: getActivityThreadWorkspaceTitle(session.worktree),
+    repoDisplayName: session.repo?.displayName ?? null
+  })
+  if (deduped) {
+    return deduped
   }
-  if (
-    session.needsAttention ||
-    session.status === 'working' ||
-    session.status === 'monitoring' ||
-    session.status === 'failed'
-  ) {
+  if (shouldFallbackGlobalSessionPreviewToStatus(session)) {
     return agentStateLabel(session.status, t)
   }
   return ''

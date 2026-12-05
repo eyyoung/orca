@@ -30,8 +30,10 @@ export const EXECUTION_HOST_METHODS = [
   'agent.send',
   'agent.show',
   'agent.wait',
-  // Read state lives with the host whose worktree.ps reports it.
+  // Read and completion marks live with the host whose worktree.ps reports it (or relaying desktop when untargeted).
   'agentActivity.clear',
+  'agentActivity.mark',
+  'agentActivity.marks',
   'agentActivity.setRead',
   'agentTeams.prepareLaunch',
   'agentTeams.tmuxCompat',
