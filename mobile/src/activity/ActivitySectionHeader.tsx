@@ -13,6 +13,7 @@ export function ActivitySectionHeader(props: {
   count: number
   first: boolean
   collapsedOpen: boolean
+  collapsedExpandable?: boolean
   counts: ActivityCommandCounts
   offlineHostsCount: number
   onToggleCollapsed: () => void
@@ -37,6 +38,18 @@ export function ActivitySectionHeader(props: {
         t('activity.collapsed.offlineHosts', '{{count}} offline host', {
           count: props.offlineHostsCount
         })
+      )
+    } else if (props.counts.offline > 0) {
+      parts.push(`${props.counts.offline} · ${t('agents.sections.offline', 'Offline')}`)
+    }
+    const expandable = props.collapsedExpandable !== false
+    if (!expandable) {
+      return (
+        <View style={styles.collapsedBar}>
+          <Text style={styles.collapsedBarText} numberOfLines={1}>
+            {parts.join(' · ')}
+          </Text>
+        </View>
       )
     }
     return (

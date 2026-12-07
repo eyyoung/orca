@@ -167,6 +167,17 @@ export function useAgentListRowActions(
       if (rows.length === 0) {
         return
       }
+      const restoredKeys = new Set(rows.map((row) => row.key))
+      const pending = pendingClearRef.current
+      if (pending) {
+        const remaining = pending.rows.filter((row) => !restoredKeys.has(row.key))
+        if (remaining.length === 0) {
+          clearTimeout(pending.timer)
+          pendingClearRef.current = null
+        } else if (remaining.length !== pending.rows.length) {
+          pending.rows = remaining
+        }
+      }
       restoreClearedLocal(Object.fromEntries(rows.map((row) => [row.key, undefined])))
       showToast(t('activity.toast.restored', 'Restored to activity'))
     },

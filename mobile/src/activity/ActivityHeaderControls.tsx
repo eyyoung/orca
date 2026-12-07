@@ -44,17 +44,11 @@ function decodeHostFilter(
     return hosts.some((host) => host.id === hostId) ? { kind: 'desktop', hostId } : null
   }
   if (value.startsWith('relayed:')) {
-    const rest = value.slice('relayed:'.length)
-    const split = rest.indexOf(':')
-    if (split > 0) {
-      const hostId = rest.slice(0, split)
-      const executionHostId = rest.slice(split + 1)
-      const match = relayedPicks.find(
-        (pick) => pick.desktopHostId === hostId && pick.host.hostId === executionHostId
-      )
-      if (match) {
-        return { kind: 'relayed', hostId, executionHostId: match.host.hostId }
-      }
+    const match = relayedPicks.find(
+      (pick) => value === `relayed:${pick.desktopHostId}:${pick.host.hostId}`
+    )
+    if (match) {
+      return { kind: 'relayed', hostId: match.desktopHostId, executionHostId: match.host.hostId }
     }
   }
   return null

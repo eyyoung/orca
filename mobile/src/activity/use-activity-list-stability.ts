@@ -21,7 +21,9 @@ export function useActivityListStability() {
   > | null>(null)
   const latestOrderRef = useRef<ReadonlyMap<string, readonly string[]>>(new Map())
   const unfreezeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const activeGesturesRef = useRef(0)
+  const draggingRef = useRef(false)
+  const momentumRef = useRef(false)
+  const swipingCountRef = useRef(0)
 
   useEffect(
     () => () => {
@@ -31,6 +33,27 @@ export function useActivityListStability() {
     },
     []
   )
+
+  const freezeNow = useCallback(() => {
+    if (unfreezeTimerRef.current) {
+      clearTimeout(unfreezeTimerRef.current)
+      unfreezeTimerRef.current = null
+    }
+    setFrozenOrderBySection((current) => current ?? latestOrderRef.current)
+  }, [])
+
+  const scheduleUnfreezeIfIdle = useCallback(() => {
+    if (draggingRef.current || momentumRef.current || swipingCountRef.current > 0) {
+      return
+    }
+    if (unfreezeTimerRef.current) {
+      clearTimeout(unfreezeTimerRef.current)
+    }
+    unfreezeTimerRef.current = setTimeout(() => {
+      unfreezeTimerRef.current = null
+      setFrozenOrderBySection(null)
+    }, GESTURE_UNFREEZE_MS)
+  }, [])
 
   const syncModelState = useCallback(
     (sections: readonly ActivityCommandSection[], nextRanks: ActivityCommittedRanks) => {
@@ -52,43 +75,46 @@ export function useActivityListStability() {
       clearTimeout(unfreezeTimerRef.current)
       unfreezeTimerRef.current = null
     }
-    activeGesturesRef.current = 0
+    draggingRef.current = false
+    momentumRef.current = false
+    swipingCountRef.current = 0
     setCommittedRanks(NO_ACTIVITY_RANKS)
     setFrozenOrderBySection(null)
   }, [])
 
-  const beginGestureFreeze = useCallback(() => {
-    if (unfreezeTimerRef.current) {
-      clearTimeout(unfreezeTimerRef.current)
-      unfreezeTimerRef.current = null
-    }
-    activeGesturesRef.current += 1
-    setFrozenOrderBySection((current) => current ?? latestOrderRef.current)
-  }, [])
+  const onScrollBeginDrag = useCallback(() => {
+    draggingRef.current = true
+    // A new touch interrupts any earlier momentum scroll even if Android skips onMomentumScrollEnd.
+    momentumRef.current = false
+    freezeNow()
+  }, [freezeNow])
 
-  const endGestureFreeze = useCallback(() => {
-    activeGesturesRef.current = Math.max(0, activeGesturesRef.current - 1)
-    if (activeGesturesRef.current > 0) {
-      return
-    }
-    if (unfreezeTimerRef.current) {
-      clearTimeout(unfreezeTimerRef.current)
-    }
-    unfreezeTimerRef.current = setTimeout(() => {
-      unfreezeTimerRef.current = null
-      setFrozenOrderBySection(null)
-    }, GESTURE_UNFREEZE_MS)
-  }, [])
+  const onScrollEndDrag = useCallback(() => {
+    draggingRef.current = false
+    scheduleUnfreezeIfIdle()
+  }, [scheduleUnfreezeIfIdle])
+
+  const onMomentumScrollBegin = useCallback(() => {
+    momentumRef.current = true
+    freezeNow()
+  }, [freezeNow])
+
+  const onMomentumScrollEnd = useCallback(() => {
+    momentumRef.current = false
+    scheduleUnfreezeIfIdle()
+  }, [scheduleUnfreezeIfIdle])
 
   const onSwipeStateChange = useCallback(
     (swiping: boolean) => {
       if (swiping) {
-        beginGestureFreeze()
+        swipingCountRef.current += 1
+        freezeNow()
       } else {
-        endGestureFreeze()
+        swipingCountRef.current = Math.max(0, swipingCountRef.current - 1)
+        scheduleUnfreezeIfIdle()
       }
     },
-    [beginGestureFreeze, endGestureFreeze]
+    [freezeNow, scheduleUnfreezeIfIdle]
   )
 
   return {
@@ -96,8 +122,10 @@ export function useActivityListStability() {
     frozenOrderBySection,
     syncModelState,
     resetStability,
-    beginGestureFreeze,
-    endGestureFreeze,
+    onScrollBeginDrag,
+    onScrollEndDrag,
+    onMomentumScrollBegin,
+    onMomentumScrollEnd,
     onSwipeStateChange
   }
 }

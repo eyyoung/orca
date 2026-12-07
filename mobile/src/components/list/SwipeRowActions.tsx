@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react-native'
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Dimensions, Pressable, Text, View } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
@@ -165,14 +165,33 @@ function SwipeRowActionsInner({
     }
   }))
   // A JS-thread closure, so the worklet hands over no object, only the call.
+  const swipeActive = useSharedValue(false)
+  const swipeReportedRef = useRef(false)
   const touched = useCallback(() => {
     takeLastSwiped(row)
-    onSwipeStateChange?.(true)
-  }, [onSwipeStateChange, row])
-  const swipeFinished = useCallback(() => {
-    onSwipeStateChange?.(false)
+  }, [row])
+  const swipeStarted = useCallback(() => {
+    if (!swipeReportedRef.current) {
+      swipeReportedRef.current = true
+      onSwipeStateChange?.(true)
+    }
   }, [onSwipeStateChange])
-  useEffect(() => () => forgetLastSwiped(row), [row])
+  const swipeFinished = useCallback(() => {
+    if (swipeReportedRef.current) {
+      swipeReportedRef.current = false
+      onSwipeStateChange?.(false)
+    }
+  }, [onSwipeStateChange])
+  useEffect(
+    () => () => {
+      forgetLastSwiped(row)
+      if (swipeReportedRef.current) {
+        swipeReportedRef.current = false
+        onSwipeStateChange?.(false)
+      }
+    },
+    [onSwipeStateChange, row]
+  )
   const halfLine = useCallback(
     (x: number) => {
       'worklet'
@@ -190,7 +209,12 @@ function SwipeRowActionsInner({
         .onBegin(() => {
           start.value = offset.value
           pastHalf.value = halfLine(offset.value)
+          swipeActive.value = false
           runOnJS(touched)()
+        })
+        .onStart(() => {
+          swipeActive.value = true
+          runOnJS(swipeStarted)()
         })
         .onUpdate((event) => {
           const x = start.value + event.translationX
@@ -225,7 +249,10 @@ function SwipeRowActionsInner({
           offset.value = settle(Math.min(highest, Math.max(lowest, rest)), velocity, flicked)
         })
         .onFinalize(() => {
-          runOnJS(swipeFinished)()
+          if (swipeActive.value) {
+            swipeActive.value = false
+            runOnJS(swipeFinished)()
+          }
         }),
     [
       dragEndedAt,
@@ -238,7 +265,9 @@ function SwipeRowActionsInner({
       rowWidth,
       settle,
       start,
+      swipeActive,
       swipeFinished,
+      swipeStarted,
       touched
     ]
   )

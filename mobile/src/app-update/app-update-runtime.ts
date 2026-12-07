@@ -9,6 +9,7 @@ import {
   saveDismissedAppUpdateVersion
 } from '../storage/app-update-preferences'
 import { appStoreUpdateSource } from './app-store-update-source'
+import { isLocalBuildFlag, selectAppUpdateChannel } from './app-update-channel'
 import { createAppUpdateChecker, type AppUpdateState } from './app-update-checker'
 import type { AppUpdateSource } from './app-update-source'
 import {
@@ -20,6 +21,9 @@ import {
 // expoConfig is embedded binary manifest because app does not use expo-updates; SDK 55 removed nativeAppVersion. Revisit version source if adopting OTA updates.
 export const installedAppVersion: string | null = Constants.expoConfig?.version ?? null
 
+/** Self-signed local build (`EXPO_PUBLIC_ORCA_LOCAL_BUILD=1`): suppresses official release prompts that cannot overwrite it. */
+export const isLocalOrcaBuild = isLocalBuildFlag(process.env.EXPO_PUBLIC_ORCA_LOCAL_BUILD)
+
 /** The GitHub APK's package. Orca moved to Google Play as dev.orca.app, so this app gets no more updates. */
 export const isRetiredGithubAndroidApp =
   Platform.OS === 'android' && Constants.expoConfig?.android?.package === 'com.stably.orca.mobile'
@@ -30,19 +34,29 @@ export const isGooglePlayInstall =
 
 /** The channel that installed this binary. */
 function resolveAppUpdateSource(): AppUpdateSource | null {
-  if (Platform.OS === 'android') {
-    if (isGooglePlayInstall) {
+  switch (
+    selectAppUpdateChannel({
+      platform: Platform.OS,
+      isGooglePlayInstall,
+      isRetiredGithubAndroidApp,
+      localBuild: isLocalOrcaBuild
+    })
+  ) {
+    case 'github-android':
+      return createGithubReleaseUpdateSource(
+        (input, init) => fetch(input, init),
+        ANDROID_RELEASE_TAG_PREFIX
+      )
+    case 'github-retired':
+      return createGithubReleaseUpdateSource(
+        (input, init) => fetch(input, init),
+        RETIRED_ANDROID_RELEASE_TAG_PREFIX
+      )
+    case 'app-store':
+      return appStoreUpdateSource
+    case 'none':
       return null
-    }
-    return createGithubReleaseUpdateSource(
-      (input, init) => fetch(input, init),
-      isRetiredGithubAndroidApp ? RETIRED_ANDROID_RELEASE_TAG_PREFIX : ANDROID_RELEASE_TAG_PREFIX
-    )
   }
-  if (Platform.OS === 'ios') {
-    return appStoreUpdateSource
-  }
-  return null
 }
 
 const appUpdateSource = resolveAppUpdateSource()

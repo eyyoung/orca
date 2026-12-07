@@ -102,8 +102,10 @@ export function MobileHomeActivityTab(props: {
     frozenOrderBySection,
     syncModelState,
     resetStability,
-    beginGestureFreeze,
-    endGestureFreeze,
+    onScrollBeginDrag,
+    onScrollEndDrag,
+    onMomentumScrollBegin,
+    onMomentumScrollEnd,
     onSwipeStateChange
   } = useActivityListStability()
 
@@ -211,9 +213,11 @@ export function MobileHomeActivityTab(props: {
     return () => onNewWorkspace()
   }, [data.connectedHosts.length, data.hostStates, hostFilter, onNewWorkspace])
 
+  // Keep ListEmptyComponent visible when no active or collapsed rows exist yet (e.g. cold boot while connecting).
   const showCollapsedSection =
     statusFilter === 'all' &&
-    (model.collapsedRows.length > 0 || (offlineHostsCount > 0 && hosts.length > 0 && !query.trim()))
+    (model.collapsedRows.length > 0 ||
+      (model.sections.length > 0 && offlineHostsCount > 0 && !query.trim()))
 
   const listSections = useMemo((): ActivityListSection[] => {
     const prefix = disclosureRevision >= 0 ? '' : ''
@@ -248,6 +252,7 @@ export function MobileHomeActivityTab(props: {
         count={section.data.length}
         first={listSections[0]?.key === section.key}
         collapsedOpen={collapsedOpen}
+        collapsedExpandable={model.collapsedRows.length > 0}
         counts={model.counts}
         offlineHostsCount={offlineHostsCount}
         onToggleCollapsed={() => setCollapsedOpen((open) => !open)}
@@ -256,7 +261,14 @@ export function MobileHomeActivityTab(props: {
         }
       />
     ),
-    [collapsedOpen, handlers, listSections, model.counts, offlineHostsCount]
+    [
+      collapsedOpen,
+      handlers,
+      listSections,
+      model.collapsedRows.length,
+      model.counts,
+      offlineHostsCount
+    ]
   )
 
   const renderItem = useCallback(
@@ -355,10 +367,10 @@ export function MobileHomeActivityTab(props: {
         stickySectionHeadersEnabled={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        onScrollBeginDrag={beginGestureFreeze}
-        onScrollEndDrag={endGestureFreeze}
-        onMomentumScrollBegin={beginGestureFreeze}
-        onMomentumScrollEnd={endGestureFreeze}
+        onScrollBeginDrag={onScrollBeginDrag}
+        onScrollEndDrag={onScrollEndDrag}
+        onMomentumScrollBegin={onMomentumScrollBegin}
+        onMomentumScrollEnd={onMomentumScrollEnd}
         ListHeaderComponent={
           <View style={styles.bannerWrap}>
             <MobileHomeAppMoveBanner />
