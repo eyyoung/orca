@@ -2544,7 +2544,6 @@
     },
     "tabs": {
       "automations": "Otomasyonlar",
-      "feed": "Akış",
       "usage": "Kullanım",
       "agents": "Ajanlar",
       "bots": "Botlar",
@@ -2568,13 +2567,8 @@
     "sections": {
       "tasks": "Görevler"
     },
-    "activeAgents": {
-      "heading": "Etkin",
-      "seeAll": "Tüm ajanları gör"
-    },
     "bots": {
       "noBotsTitle": "Henüz bot yok",
-      "seeAll": "Tüm botları gör",
       "offOneBody": "Botları açmak için {{host}} üzerinde Orca’yı açın ve Ayarlar › Botlar › Botları etkinleştir yolunu izleyin.",
       "offServerBody": "{{host}} üzerindeki botları açmak için {{desktop}} üzerinde Orca’yı açın ve Ayarlar › Botlar › Botları etkinleştir yolunu izleyin.",
       "offManyTitle": "Bilgisayarlarınızda botlar kapalı",
@@ -8758,19 +8752,14 @@
   },
   "agents": {
     "list": {
-      "idleCount": "{{count}} boşta",
       "offlineTitle": "{{desktop}} çevrimdışı",
       "offlineMessage": "Bu ajanı açmak için bilgisayarı yeniden bağlayın.",
-      "actions": "{{title}} için işlemler",
       "workers_one": "{{count}} alt ajan",
       "workers_other": "{{count}} alt ajan",
       "noMatches": "“{{query}}” ile eşleşen ajan yok",
       "emptyTitle": "Çalışan ajan yok",
       "emptyBody": "Herhangi bir çalışma alanında başlattığınız ajan burada görünür.",
       "unread": "Okunmadı",
-      "hideWorkers": "Gizle: {{workers}}",
-      "showWorkers": "Göster: {{workers}}",
-      "pairComputer": "Ajanlarını burada görmek için bir bilgisayar eşleştirin.",
       "noComputerTitle": "Bağlı bilgisayar yok",
       "noComputerBody": "Bir bilgisayar bağlandığında ajanları burada görünür.",
       "loading": "Ajanlar yükleniyor…"
@@ -8790,31 +8779,17 @@
       "status": "Durum",
       "workspace": "Çalışma alanı",
       "project": "Proje",
-      "agent": "Ajan",
-      "computer": "Masaüstü"
+      "agent": "Ajan"
     },
     "options": {
-      "groupBy": "Gruplama ölçütü",
       "showWorkers": "Alt ajanları göster",
       "unreadOnly": "Yalnızca okunmamışlar",
       "markAllRead": "Tümünü okundu işaretle",
       "clearFinished": "Tamamlananları temizle",
       "more": "Daha fazla"
     },
-    "search": {
-      "placeholder": "Ajanlarda ara"
-    },
     "sections": {
-      "needsYou": "Sizi bekliyor",
-      "failed": "Başarısız",
-      "working": "Çalışıyor",
-      "done": "Tamamlananlar",
-      "offline": "Çevrimdışı",
-      "offlineSeenAgo": "Çevrimdışı · en son {{ago}} önce görüldü",
-      "offlineSeenJustNow": "Çevrimdışı · az önce görüldü",
-      "seenAgo": "{{ago}} önce görüldü",
-      "seenJustNow": "Az önce görüldü",
-      "clear": "Temizle"
+      "offline": "Çevrimdışı"
     },
     "swipe": {
       "read": "Okundu",
@@ -8830,8 +8805,6 @@
       "activeLabel": "Filtre, {{count}} etkin",
       "reset": "Sıfırla",
       "done": "Tamam",
-      "computer": "Bilgisayar",
-      "allComputers": "Tüm masaüstü cihazları",
       "show": "Göster",
       "workers": "Alt ajanlar"
     }

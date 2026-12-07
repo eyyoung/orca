@@ -22,8 +22,8 @@ export function MobileHomeTabBar(props: {
   tabs: readonly HomeTabId[]
   active: HomeTabId
   bottomInset: number
-  /** Agents that need you; shown on Agents. */
-  agentsBadge: number
+  /** Total P0 attention items (needs-you + unread failed/unconfirmed + usage limit); shown on Activity. */
+  activityBadge: number
   /** Bots' Needs you items; shown on Bots. */
   botsBadge: number
   onSelect: (tab: HomeTabId) => void
@@ -31,14 +31,13 @@ export function MobileHomeTabBar(props: {
   const t = useMobileTranslation()
   const styles = useThemedStyles(stylesSheet)
   const labels: Record<HomeTabId, string> = {
-    feed: t('home.tabs.feed', 'Feed'),
+    activity: t('home.tabs.activity', 'Activity'),
+    servers: t('home.tabs.servers', 'Servers'),
     bots: t('home.tabs.bots', 'Bots'),
-    agents: t('home.tabs.agents', 'Agents'),
-    usage: t('home.tabs.usage', 'Usage'),
-    automations: t('home.tabs.automations', 'Automations')
+    usage: t('home.tabs.usage', 'Usage')
   }
   const badges: Partial<Record<HomeTabId, number>> = {
-    agents: props.agentsBadge,
+    activity: props.activityBadge,
     bots: props.botsBadge
   }
   return (
@@ -100,18 +99,11 @@ const BADGE_IN_MS = 150
 const BADGE_OUT_MS = 120
 const BADGE_FROM_SCALE = 0.9
 
-/**
- * Needs-you count on a tab: it fades in growing from 0.9, fades out when the count reaches 0, and
- * stays still while the count changes. Shared values, not layout animations: the tab bar hides with
- * display none under the keyboard, which a layout animation would read as an unmount and a remount.
- */
 function TabBadge({ count }: { count: number }) {
   const styles = useThemedStyles(stylesSheet)
   const colors = useMobileColors()
-  // Reduce Motion keeps the fade and drops the growth.
   const reduceMotion = useReduceMotion()
   const shown = count > 0
-  // The count it fades out with once it reaches 0.
   const [lastCount, setLastCount] = useState(count)
   if (shown && count !== lastCount) {
     setLastCount(count)
@@ -162,7 +154,6 @@ const stylesSheet = themedStyleSheet((colors) => ({
   },
   icon: { width: 30, height: 26, alignItems: 'center', justifyContent: 'center' },
   label: type.tabLabel,
-  // Over the glyph's top-right shoulder, where the old badge sat.
   badgeAnchor: { position: 'absolute', top: -spacing.xs, left: 20 },
   badge: { position: 'relative', top: 0, right: 0 }
 }))

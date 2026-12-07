@@ -21,7 +21,7 @@ export function useTransientToast() {
   const queuedMessage = useRef<string | null>(null)
   const generation = useRef(0)
   useEffect(() => () => clearTimeout(timer.current), [])
-  const present = useCallback((text: string, next?: TransientToastAction) => {
+  const present = useCallback((text: string, next?: TransientToastAction, durationMs?: number) => {
     clearTimeout(timer.current)
     generation.current += 1
     const gen = generation.current
@@ -61,7 +61,7 @@ export function useTransientToast() {
         if (generation.current === gen) {
           finishAction()
         }
-      }, 5_000)
+      }, durationMs ?? 5_000)
       return
     }
     activeAction.current = false
@@ -74,15 +74,15 @@ export function useTransientToast() {
         setMessage(null)
         setAction(null)
       }
-    }, 3_000)
+    }, durationMs ?? 3_000)
   }, [])
   const show = useCallback(
-    (text: string, next?: TransientToastAction) => {
+    (text: string, next?: TransientToastAction, durationMs?: number) => {
       if (!next && activeAction.current) {
         queuedMessage.current = text
         return
       }
-      present(text, next)
+      present(text, next, durationMs)
     },
     [present]
   )

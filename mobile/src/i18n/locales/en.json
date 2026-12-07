@@ -239,6 +239,7 @@
     }
   },
   "common": {
+    "undo": "Undo",
     "back": "Back",
     "save": "Save",
     "cancel": "Cancel",
@@ -899,12 +900,24 @@
       "loading": "Loading automations…"
     },
     "tabs": {
+      "activity": "Activity",
+      "servers": "Servers",
       "automations": "Automations",
-      "feed": "Feed",
       "usage": "Usage",
       "agents": "Agents",
       "bots": "Bots",
       "chooseComputer": "{{desktop}}, choose another computer"
+    },
+    "servers": {
+      "toolsHeading": "Tools",
+      "automationsSubtitle": "Scheduled runs across computers",
+      "tasksSubtitle": "Issues and workspace tasks",
+      "connectToOpen": "Connect a computer to open",
+      "subHostWsl": "WSL · {{distro}}",
+      "subHostSsh": "SSH relay",
+      "subHostRelay": "Relayed host",
+      "subHostConnecting": "Connecting…",
+      "subHostUpdateNeeded": "Update needed"
     },
     "usage": {
       "refresh": "Refresh usage",
@@ -918,13 +931,8 @@
       "addAccountsOnComputer": "Add accounts in Orca on your computer, in Settings → Accounts.",
       "openComputerAccountsHint": "Opens this computer’s accounts"
     },
-    "activeAgents": {
-      "heading": "Active",
-      "seeAll": "See all agents"
-    },
     "bots": {
       "noBotsTitle": "No bots yet",
-      "seeAll": "See all bots",
       "offOneBody": "To turn them on, open Orca on {{host}} and go to Settings › Bots › Enable bots.",
       "offServerBody": "To turn them on, open Orca on {{desktop}} and go to Settings › Bots › Enable bots on {{host}}.",
       "offManyTitle": "Bots are off on your computers",
@@ -8925,19 +8933,14 @@
   },
   "agents": {
     "list": {
-      "idleCount": "{{count}} idle",
       "offlineTitle": "{{desktop}} is offline",
       "offlineMessage": "Reconnect it to open this agent.",
-      "actions": "Actions for {{title}}",
       "workers_one": "{{count}} worker",
       "workers_other": "{{count}} workers",
       "noMatches": "No agents match “{{query}}”",
       "emptyTitle": "No agents running",
       "emptyBody": "Start an agent in any workspace and it shows up here.",
       "unread": "Unread",
-      "hideWorkers": "Hide {{workers}}",
-      "showWorkers": "Show {{workers}}",
-      "pairComputer": "Pair a computer to see its agents here.",
       "noComputerTitle": "No computer connected",
       "noComputerBody": "Agents show up here once a computer connects.",
       "loading": "Loading agents…"
@@ -8957,31 +8960,17 @@
       "status": "Status",
       "workspace": "Workspace",
       "project": "Project",
-      "agent": "Agent",
-      "computer": "Computer"
+      "agent": "Agent"
     },
     "options": {
-      "groupBy": "Group by",
       "showWorkers": "Show worker agents",
       "unreadOnly": "Unread only",
       "markAllRead": "Mark all read",
       "clearFinished": "Clear finished",
       "more": "More"
     },
-    "search": {
-      "placeholder": "Search agents"
-    },
     "sections": {
-      "needsYou": "Needs you",
-      "failed": "Failed",
-      "working": "Working",
-      "done": "Done",
-      "offline": "Offline",
-      "offlineSeenAgo": "Offline · seen {{ago}} ago",
-      "offlineSeenJustNow": "Offline · seen just now",
-      "seenAgo": "Seen {{ago}} ago",
-      "seenJustNow": "Seen just now",
-      "clear": "Clear"
+      "offline": "Offline"
     },
     "swipe": {
       "read": "Read",
@@ -8997,8 +8986,6 @@
       "activeLabel": "Filter, {{count}} active",
       "reset": "Reset",
       "done": "Done",
-      "computer": "Computer",
-      "allComputers": "All computers",
       "show": "Show",
       "workers": "Workers"
     }
@@ -9199,6 +9186,71 @@
       "openInBrowser": "Open in browser",
       "copied": "Copied URL",
       "copyUrl": "Copy image URL"
+    }
+  },
+  "activity": {
+    "actions": {
+      "restore": "Restore"
+    },
+    "collapsed": {
+      "idleCount": "{{count}} idle",
+      "clearedCount": "{{count}} cleared",
+      "offlineHosts": "{{count}} offline host"
+    },
+    "empty": {
+      "filteredTitle": "Nothing here",
+      "filteredBody": "No sessions match this status right now."
+    },
+    "filters": {
+      "all": "All",
+      "needsYou": "Needs you",
+      "working": "Running",
+      "done": "Completed"
+    },
+    "groupBy": {
+      "host": "Host"
+    },
+    "hostPicker": {
+      "allHosts": "All hosts",
+      "directHosts": "Direct hosts",
+      "online": "Online",
+      "relayedHosts": "Relayed hosts",
+      "relayedVia": "Via {{desktop}}",
+      "title": "Select host"
+    },
+    "menu": {
+      "groupByItem": "Group: {{label}}"
+    },
+    "preview": {
+      "approvalPending": "Waiting for tool permission",
+      "questionPending": "Waiting for your reply",
+      "requestApproval": "Request {{tool}}",
+      "usageLimitPaused": "Paused at usage limit"
+    },
+    "reason": {
+      "approval": "Approval",
+      "question": "Reply needed",
+      "failed": "Failed",
+      "usageLimit": "Usage limit"
+    },
+    "search": {
+      "placeholder": "Search sessions, tools, repos, branches, hosts…"
+    },
+    "sections": {
+      "needsYou": "Needs attention",
+      "working": "Running",
+      "recent": "Recent",
+      "clearDone": "Clear done"
+    },
+    "summary": {
+      "needsYou": "{{count}} need you",
+      "working": "{{count}} running",
+      "onlineHosts": "{{count}} online"
+    },
+    "toast": {
+      "clearedOne": "Cleared from activity",
+      "clearedMany": "Cleared {{count}} items",
+      "restored": "Restored to activity"
     }
   }
 }

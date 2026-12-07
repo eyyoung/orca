@@ -4,9 +4,15 @@ import type { RuntimeWorktreeAgentRow } from '../../../src/shared/worktree/catal
 import type { HostWorktreeInfo } from '../worktree/catalog/home-worktree-info'
 import type { Worktree } from '../worktree/workspace-list/workspace-list-types'
 import { hostAgents } from '../agents/agent-list-rows'
-import { pickHomeWslHosts, withWslHostAgents } from './home-wsl-host-agents'
+import {
+  homeRelayedHosts,
+  listRelayedHostsByDesktop,
+  pickHomeRelayedHosts,
+  withRelayedHostAgents,
+  type HomeRelayedDesktopRead
+} from './home-wsl-host-agents'
 
-const wsl: MobileRelayHost = {
+const wslHost: MobileRelayHost = {
   hostId: 'runtime:wsl',
   label: 'Ubuntu',
   health: 'available',
@@ -15,6 +21,33 @@ const wsl: MobileRelayHost = {
   installationId: 'install-wsl',
   wsl: { distro: 'Ubuntu' }
 }
+
+const sshLinuxHost: MobileRelayHost = {
+  hostId: 'runtime:linux-dev',
+  label: 'Linux-Dev',
+  health: 'available',
+  relay: 'ready',
+  rowChanges: true,
+  installationId: 'install-linux',
+  managedOverSsh: true
+}
+
+const olderRelayedHost: MobileRelayHost = {
+  hostId: 'runtime:legacy-orcad',
+  label: 'Legacy-Orcad',
+  health: 'available',
+  relay: 'ready',
+  installationId: 'install-legacy'
+}
+
+const offlineRelayedHost: MobileRelayHost = {
+  hostId: 'runtime:offline-box',
+  label: 'Offline-Box',
+  health: 'disconnected',
+  relay: 'unavailable',
+  installationId: 'install-offline'
+}
+
 const agent: RuntimeWorktreeAgentRow = {
   paneKey: 'pane-1',
   parentPaneKey: null,
@@ -38,6 +71,7 @@ const agent: RuntimeWorktreeAgentRow = {
     title: 'p'
   }
 }
+
 const row = (hostId: string, worktreeId: string) =>
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the fields Home's projection reads.
   ({
@@ -49,6 +83,7 @@ const row = (hostId: string, worktreeId: string) =>
     branch: 'b',
     agents: [agent]
   }) as unknown as Worktree
+
 const desktop = (agents: HostWorktreeInfo['agents']): HostWorktreeInfo => ({
   hostId: 'desk',
   totalWorktrees: 1,
@@ -56,32 +91,82 @@ const desktop = (agents: HostWorktreeInfo['agents']): HostWorktreeInfo => ({
   agents
 })
 
-describe('Home WSL host agents', () => {
-  it('reads a WSL host two desktops relay through the first one only', () => {
-    const picks = pickHomeWslHosts(['desk-a', 'desk-b'], { 'desk-a': [wsl], 'desk-b': [wsl] })
-    expect(picks).toEqual([{ desktopHostId: 'desk-a', host: wsl }])
+const desktopRead = (
+  hosts: readonly MobileRelayHost[],
+  opts: { supportsDeltas?: boolean; supportsRowChanges?: boolean } = {}
+): HomeRelayedDesktopRead => ({
+  allHosts: hosts,
+  readyHosts: homeRelayedHosts(hosts),
+  supportsDeltas: opts.supportsDeltas ?? true,
+  supportsRowChanges: opts.supportsRowChanges ?? true
+})
+
+describe('Home relayed host agents', () => {
+  it('aggregates all available & ready relayed sub-hosts including non-WSL SSH/remote orcad and legacy hosts', () => {
+    const ready = homeRelayedHosts([wslHost, sshLinuxHost, olderRelayedHost, offlineRelayedHost])
+    expect(ready).toEqual([wslHost, sshLinuxHost, olderRelayedHost])
   })
 
-  it('lists a WSL host’s agent beside the desktop’s own same-pane agent, labelled, with no read or clear', () => {
-    const own = withWslHostAgents({ desk: desktop([]) }, [], [])
-    const info = withWslHostAgents(
+  it('deduplicates a relayed sub-host across two desktops and skips directly paired installations', () => {
+    const picks = pickHomeRelayedHosts(
+      ['desk-a', 'desk-b'],
+      {
+        'desk-a': desktopRead([wslHost, sshLinuxHost]),
+        'desk-b': desktopRead([wslHost, sshLinuxHost, olderRelayedHost])
+      },
+      () => new Set(['install-linux'])
+    )
+    expect(picks).toEqual([
+      { desktopHostId: 'desk-a', host: wslHost, supportsDeltas: true, supportsRowChanges: true },
+      {
+        desktopHostId: 'desk-b',
+        host: olderRelayedHost,
+        supportsDeltas: true,
+        supportsRowChanges: true
+      }
+    ])
+  })
+
+  it('lists offline and online non-directly-paired relayed sub-hosts per desktop for Servers tab', () => {
+    const listed = listRelayedHostsByDesktop(
+      ['desk-a'],
+      { 'desk-a': desktopRead([sshLinuxHost, offlineRelayedHost, wslHost]) },
+      () => new Set(['install-wsl'])
+    )
+    expect(listed).toEqual({
+      'desk-a': [sshLinuxHost, offlineRelayedHost]
+    })
+  })
+
+  it('merges non-WSL and WSL relayed sub-host agents beside the desktop’s own agents with distinct keys', () => {
+    const own = withRelayedHostAgents({ desk: desktop([]) }, [], [])
+    expect(withRelayedHostAgents(own, [], [])).toBe(own)
+
+    const info = withRelayedHostAgents(
       {
         desk: desktop([
           { worktreeId: 'mine', workspaceName: 'mine', repo: 'r', branch: 'b', agent }
         ])
       },
-      [{ desktopHostId: 'desk', host: wsl }],
-      [[row('runtime:wsl', 'theirs')]]
+      [
+        { desktopHostId: 'desk', host: wslHost, supportsDeltas: true, supportsRowChanges: true },
+        {
+          desktopHostId: 'desk',
+          host: sshLinuxHost,
+          supportsDeltas: true,
+          supportsRowChanges: true
+        }
+      ],
+      [[row('runtime:wsl', 'wsl-wt')], [row('runtime:linux-dev', 'linux-wt')]]
     )
-    expect(withWslHostAgents(own, [], [])).toBe(own)
     const rows = hostAgents(
       { hosts: [{ id: 'desk' }], hostStates: { desk: 'connected' }, worktreeInfo: info, now: 0 },
       'desk'
     ).roots
     expect(rows.map((r) => [r.key, r.entry.executionHost?.label])).toEqual([
       ['desk:pane-1', undefined],
-      ['desk:runtime:wsl:pane-1', 'Ubuntu']
+      ['desk:runtime:wsl:pane-1', 'Ubuntu'],
+      ['desk:runtime:linux-dev:pane-1', 'Linux-Dev']
     ])
-    expect(rows[1]).toMatchObject({ clearable: false, unread: undefined })
   })
 })

@@ -2548,7 +2548,6 @@
     },
     "tabs": {
       "automations": "自動化",
-      "feed": "動態",
       "usage": "用量",
       "agents": "代理程式",
       "bots": "機器人",
@@ -2566,13 +2565,8 @@
       "addAccountsOnComputer": "請至桌面版的「設定」→「帳戶」新增帳戶。",
       "openComputerAccountsHint": "開啟這台電腦的帳戶"
     },
-    "activeAgents": {
-      "heading": "進行中",
-      "seeAll": "查看所有代理程式"
-    },
     "bots": {
       "noBotsTitle": "還沒有機器人",
-      "seeAll": "查看所有機器人",
       "offOneBody": "若要啟用，請在 {{host}} 上開啟 Orca，前往「設定 › Bots › 啟用機器人」。",
       "offServerBody": "若要啟用，請在 {{desktop}} 上開啟 Orca，前往「設定 › Bots › 在 {{host}} 上啟用機器人」。",
       "offManyTitle": "你的電腦已關閉機器人功能",
@@ -6194,19 +6188,14 @@
   },
   "agents": {
     "list": {
-      "idleCount": "{{count}} 個閒置",
       "offlineTitle": "{{desktop}} 已離線",
       "offlineMessage": "請重新連線該電腦，以開啟此代理程式。",
-      "actions": "{{title}} 的操作",
       "workers_one": "{{count}} 個工作者",
       "workers_other": "{{count}} 個工作者",
       "noMatches": "沒有符合「{{query}}」的代理程式",
       "emptyTitle": "沒有執行中的代理程式",
       "emptyBody": "在任一工作區啟動代理程式，就會顯示在這裡。",
       "unread": "未讀",
-      "hideWorkers": "隱藏 {{workers}}",
-      "showWorkers": "顯示 {{workers}}",
-      "pairComputer": "請先配對電腦，才能在這裡查看其代理程式。",
       "noComputerTitle": "沒有已連線的電腦",
       "noComputerBody": "電腦連線後，代理程式就會顯示在這裡。",
       "loading": "正在載入代理程式…"
@@ -6226,31 +6215,17 @@
       "status": "狀態",
       "workspace": "工作區",
       "project": "專案",
-      "agent": "代理程式",
-      "computer": "電腦"
+      "agent": "代理程式"
     },
     "options": {
-      "groupBy": "分組依據",
       "showWorkers": "顯示工作者",
       "unreadOnly": "僅顯示未讀",
       "markAllRead": "標記全部已讀",
       "clearFinished": "清除已完成",
       "more": "更多"
     },
-    "search": {
-      "placeholder": "搜尋代理程式"
-    },
     "sections": {
-      "needsYou": "需要你",
-      "failed": "失敗",
-      "working": "執行中",
-      "done": "已完成",
-      "offline": "離線",
-      "offlineSeenAgo": "離線 · 上次確認：{{ago}}前",
-      "offlineSeenJustNow": "離線 · 剛剛在線",
-      "seenAgo": "上次確認：{{ago}}前",
-      "seenJustNow": "剛剛在線",
-      "clear": "清除"
+      "offline": "離線"
     },
     "swipe": {
       "read": "已讀",
@@ -6266,8 +6241,6 @@
       "activeLabel": "篩選，已套用 {{count}} 項",
       "reset": "重設",
       "done": "完成",
-      "computer": "電腦",
-      "allComputers": "所有電腦",
       "show": "顯示",
       "workers": "工作者"
     }

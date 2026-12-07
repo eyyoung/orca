@@ -75,11 +75,14 @@ export function SwipeRowActions({
   leading,
   trailing,
   enabled = true,
+  onSwipeStateChange,
   children
 }: {
   leading?: SwipeRowAction
   trailing?: SwipeRowAction | readonly SwipeRowAction[]
   enabled?: boolean
+  /** Notifies list containers when a swipe drag starts or finishes (e.g. to freeze live sorting). */
+  onSwipeStateChange?: (swiping: boolean) => void
   /**
    * Gets a wrapper for the row's press (a tap on a swiped row closes it instead), and one for a
    * control on the row that should still act on an open row but not on a drag's release.
@@ -98,7 +101,12 @@ export function SwipeRowActions({
     return children(PASSTHROUGH_GUARD, PASSTHROUGH_GUARD)
   }
   return (
-    <SwipeRowActionsInner leading={leading} trailingActions={trailingActions} enabled={enabled}>
+    <SwipeRowActionsInner
+      leading={leading}
+      trailingActions={trailingActions}
+      enabled={enabled}
+      onSwipeStateChange={onSwipeStateChange}
+    >
       {children}
     </SwipeRowActionsInner>
   )
@@ -108,11 +116,13 @@ function SwipeRowActionsInner({
   leading,
   trailingActions,
   enabled,
+  onSwipeStateChange,
   children
 }: {
   leading?: SwipeRowAction
   trailingActions: readonly SwipeRowAction[]
   enabled: boolean
+  onSwipeStateChange?: (swiping: boolean) => void
   children: (
     guardPress: (onPress: () => void) => () => void,
     guardDragRelease: (onPress: () => void) => () => void
@@ -155,7 +165,13 @@ function SwipeRowActionsInner({
     }
   }))
   // A JS-thread closure, so the worklet hands over no object, only the call.
-  const touched = useCallback(() => takeLastSwiped(row), [row])
+  const touched = useCallback(() => {
+    takeLastSwiped(row)
+    onSwipeStateChange?.(true)
+  }, [onSwipeStateChange, row])
+  const swipeFinished = useCallback(() => {
+    onSwipeStateChange?.(false)
+  }, [onSwipeStateChange])
   useEffect(() => () => forgetLastSwiped(row), [row])
   const halfLine = useCallback(
     (x: number) => {
@@ -207,6 +223,9 @@ function SwipeRowActionsInner({
             : halfLine(projectedRelease(offset.value, velocity))
           const rest = heading < 0 ? maxLeft : heading > 0 ? maxRight : 0
           offset.value = settle(Math.min(highest, Math.max(lowest, rest)), velocity, flicked)
+        })
+        .onFinalize(() => {
+          runOnJS(swipeFinished)()
         }),
     [
       dragEndedAt,
@@ -219,6 +238,7 @@ function SwipeRowActionsInner({
       rowWidth,
       settle,
       start,
+      swipeFinished,
       touched
     ]
   )

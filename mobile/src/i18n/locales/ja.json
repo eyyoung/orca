@@ -2545,7 +2545,6 @@
     },
     "tabs": {
       "automations": "自動化",
-      "feed": "フィード",
       "usage": "使用状況",
       "agents": "Agent",
       "bots": "Bots",
@@ -2563,13 +2562,8 @@
       "addAccountsOnComputer": "デスクトップの「設定」→「アカウント」からアカウントを追加してください。",
       "openComputerAccountsHint": "このデスクトップのアカウントを開きます"
     },
-    "activeAgents": {
-      "heading": "アクティブ",
-      "seeAll": "すべての Agent を表示"
-    },
     "bots": {
       "noBotsTitle": "ボットはまだありません",
-      "seeAll": "すべてのボットを表示",
       "offOneBody": "オンにするには、{{host}} で Orca を開き、「設定」›「Bots」›「ボットを有効にする」に進んでください。",
       "offServerBody": "オンにするには、{{desktop}} で Orca を開き、「設定」›「Bots」›「{{host}} でボットを有効にする」に進んでください。",
       "offManyTitle": "コンピュータでボットがオフになっています",
@@ -6198,19 +6192,14 @@
   },
   "agents": {
     "list": {
-      "idleCount": "アイドル状態 {{count}} 件",
       "offlineTitle": "{{desktop}} はオフラインです",
       "offlineMessage": "この Agent を開くには、デスクトップを再接続してください。",
-      "actions": "「{{title}}」の操作",
       "workers_one": "{{count}} 件のワーカー",
       "workers_other": "{{count}} 件のワーカー",
       "noMatches": "「{{query}}」に一致する Agent はありません",
       "emptyTitle": "実行中の Agent はありません",
       "emptyBody": "いずれかのワークスペースで Agent を開始すると、ここに表示されます。",
       "unread": "未読",
-      "hideWorkers": "{{workers}} を非表示",
-      "showWorkers": "{{workers}} を表示",
-      "pairComputer": "コンピュータとペアリングすると、そのコンピュータの Agent がここに表示されます。",
       "noComputerTitle": "接続中のコンピュータはありません",
       "noComputerBody": "コンピュータが接続されると、Agent がここに表示されます。"
     },
@@ -6229,31 +6218,17 @@
       "status": "状態",
       "workspace": "ワークスペース",
       "project": "プロジェクト",
-      "agent": "Agent",
-      "computer": "コンピュータ"
+      "agent": "Agent"
     },
     "options": {
-      "groupBy": "グループ化",
       "showWorkers": "ワーカー Agent を表示",
       "unreadOnly": "未読のみ",
       "markAllRead": "すべて既読にする",
       "clearFinished": "完了済みをクリア",
       "more": "その他"
     },
-    "search": {
-      "placeholder": "Agent を検索"
-    },
     "sections": {
-      "needsYou": "確認が必要",
-      "failed": "失敗",
-      "working": "作業中",
-      "done": "完了",
-      "offline": "オフライン",
-      "offlineSeenAgo": "オフライン · 最終確認 {{ago}}前",
-      "offlineSeenJustNow": "オフライン · 最終確認 たった今",
-      "seenAgo": "最終確認 {{ago}}前",
-      "seenJustNow": "最終確認 たった今",
-      "clear": "クリア"
+      "offline": "オフライン"
     },
     "swipe": {
       "read": "既読",
@@ -6269,8 +6244,6 @@
       "activeLabel": "フィルター、{{count}} 件が有効",
       "reset": "リセット",
       "done": "完了",
-      "computer": "コンピュータ",
-      "allComputers": "すべてのコンピュータ",
       "show": "表示",
       "workers": "ワーカー"
     }

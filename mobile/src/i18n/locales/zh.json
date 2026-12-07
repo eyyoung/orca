@@ -1378,6 +1378,7 @@
     }
   },
   "common": {
+    "undo": "撤销",
     "details": "详情",
     "loadError": {
       "title": "无法加载",
@@ -2530,12 +2531,24 @@
       "prsCreated": "已创建 PR"
     },
     "tabs": {
+      "activity": "活动",
+      "servers": "机器",
       "automations": "自动化",
-      "feed": "动态",
-      "usage": "使用情况",
+      "usage": "用量",
       "agents": "智能体",
       "bots": "Bots",
       "chooseComputer": "{{desktop}}，选择其他电脑"
+    },
+    "servers": {
+      "toolsHeading": "工具",
+      "automationsSubtitle": "跨机器定时自动化任务",
+      "tasksSubtitle": "工作区任务与事项",
+      "connectToOpen": "连接电脑后可打开",
+      "subHostWsl": "WSL · {{distro}}",
+      "subHostSsh": "SSH 中继",
+      "subHostRelay": "中继子机",
+      "subHostConnecting": "连接中…",
+      "subHostUpdateNeeded": "需要更新"
     },
     "usage": {
       "active": "使用中",
@@ -2549,13 +2562,8 @@
       "addAccountsOnComputer": "请在电脑上 Orca 的“设置 → 账户”中添加账户",
       "openComputerAccountsHint": "打开此电脑的账户"
     },
-    "activeAgents": {
-      "heading": "活跃",
-      "seeAll": "查看所有智能体"
-    },
     "bots": {
       "noBotsTitle": "还没有 bots",
-      "seeAll": "查看全部 bots",
       "offOneBody": "要开启 bots，请在 {{host}} 上打开 Orca，然后前往“设置 › Bots › 启用 bots”",
       "offServerBody": "要开启 bots，请在 {{desktop}} 上打开 Orca，然后前往“设置 › Bots › 在 {{host}} 上启用 bots”",
       "offManyTitle": "你各台电脑上的 Bots 都已关闭",
@@ -8691,21 +8699,17 @@
   },
   "agents": {
     "list": {
-      "idleCount": "{{count}} 个空闲",
       "offlineTitle": "{{desktop}} 已离线",
       "offlineMessage": "重新连接后即可打开此智能体",
-      "actions": "{{title}} 的操作",
       "workers_one": "{{count}} 个工作者",
       "workers_other": "{{count}} 个工作者",
       "noMatches": "没有与“{{query}}”匹配的智能体",
       "emptyTitle": "没有正在运行的智能体",
       "emptyBody": "在任意工作区中启动智能体，它就会显示在这里",
       "unread": "未读",
-      "hideWorkers": "隐藏 {{workers}}",
-      "showWorkers": "显示 {{workers}}",
-      "pairComputer": "配对电脑后，即可在这里查看它的智能体",
       "noComputerTitle": "未连接电脑",
-      "noComputerBody": "连接电脑后，智能体会显示在这里"
+      "noComputerBody": "连接电脑后，智能体会显示在这里",
+      "loading": "正在加载智能体…"
     },
     "actions": {
       "offlineHint": "它所在的桌面已离线",
@@ -8722,31 +8726,17 @@
       "status": "状态",
       "workspace": "工作区",
       "project": "项目",
-      "agent": "智能体",
-      "computer": "电脑"
+      "agent": "智能体"
     },
     "options": {
-      "groupBy": "分组依据",
       "showWorkers": "显示工作者智能体",
       "unreadOnly": "仅显示未读",
       "markAllRead": "全部标记为已读",
       "clearFinished": "清除已完成",
       "more": "更多"
     },
-    "search": {
-      "placeholder": "搜索智能体"
-    },
     "sections": {
-      "needsYou": "需要你",
-      "failed": "失败",
-      "working": "工作中",
-      "done": "已完成",
-      "offline": "离线",
-      "offlineSeenAgo": "离线 · {{ago}}前在线",
-      "offlineSeenJustNow": "离线 · 刚刚在线",
-      "seenAgo": "{{ago}}前在线",
-      "seenJustNow": "刚刚在线",
-      "clear": "清除"
+      "offline": "离线"
     },
     "swipe": {
       "read": "已读",
@@ -8762,8 +8752,6 @@
       "activeLabel": "筛选，已启用 {{count}} 项",
       "reset": "重置",
       "done": "完成",
-      "computer": "电脑",
-      "allComputers": "所有电脑",
       "show": "显示",
       "workers": "工作者"
     }
@@ -8929,5 +8917,70 @@
     "stopping": "请等待智能体停止，再发送队列中的消息",
     "unavailable": "请等待对话就绪，再发送队列中的消息",
     "working": "请等待智能体完成任务，再发送队列中的消息"
+  },
+  "activity": {
+    "actions": {
+      "restore": "恢复"
+    },
+    "collapsed": {
+      "idleCount": "{{count}} 个空闲会话",
+      "clearedCount": "{{count}} 条已清理",
+      "offlineHosts": "{{count}} 台离线主机"
+    },
+    "empty": {
+      "filteredTitle": "暂无此类会话",
+      "filteredBody": "当前状态下没有符合条件的会话"
+    },
+    "filters": {
+      "all": "全部",
+      "needsYou": "需介入",
+      "working": "运行中",
+      "done": "已完成"
+    },
+    "groupBy": {
+      "host": "主机"
+    },
+    "hostPicker": {
+      "allHosts": "全部主机",
+      "directHosts": "直连主机",
+      "online": "在线",
+      "relayedHosts": "中继子机",
+      "relayedVia": "经由 {{desktop}}",
+      "title": "选择主机"
+    },
+    "menu": {
+      "groupByItem": "分组：{{label}}"
+    },
+    "preview": {
+      "approvalPending": "等待工具权限确认",
+      "questionPending": "等待你的回复",
+      "requestApproval": "请求 {{tool}}",
+      "usageLimitPaused": "因额度限制暂停"
+    },
+    "reason": {
+      "approval": "权限审批",
+      "question": "等你回答",
+      "failed": "运行失败",
+      "usageLimit": "额度暂停"
+    },
+    "search": {
+      "placeholder": "搜索标题、回复、工具、项目、分支、主机…"
+    },
+    "sections": {
+      "needsYou": "需人工介入",
+      "working": "运行中",
+      "recent": "最近动态",
+      "clearDone": "清理完成"
+    },
+    "summary": {
+      "needsYou": "{{count}} 需介入",
+      "working": "{{count}} 运行中",
+      "onlineHosts": "{{count}} 台在线"
+    },
+    "toast": {
+      "clearedOne": "已从活动列表清理",
+      "clearedMany": "已清理 {{count}} 条动态",
+      "restored": "已恢复到活动列表"
+    }
   }
 }

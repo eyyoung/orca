@@ -1,7 +1,8 @@
-import { CalendarClock } from 'lucide-react-native'
+import { CalendarClock, ChevronLeft, Plus } from 'lucide-react-native'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Alert, Animated as ScrollAnimated, View } from 'react-native'
 import Animated, { FadeIn } from 'react-native-reanimated'
+import { NavBarButton } from '../../components/nav-bar/NavBarButton'
 import { toAutomationOwnerPrecondition } from '../../../../src/shared/automations/ownership/automation-owner-precondition'
 import {
   automationErrorMessage,
@@ -48,8 +49,12 @@ export function MobileHomeAutomationsTab(props: {
   hostStates: Record<string, ConnectionState>
   bottomInset: number
   onOpenAutomations: (hostId: string) => void
-  /** Reports the desktop the tab is showing, so the floating + can create on it. */
-  onHostChange: (hostId: string | null) => void
+  /** Reports the desktop the tab is showing, so an outer caller can track it. */
+  onHostChange?: (hostId: string | null) => void
+  /** Back button handler when presented as a standalone pushed route (`/automations`). */
+  onBack?: () => void
+  /** Creates a new automation on the currently shown connected desktop. */
+  onCreateAutomation?: (hostId: string) => void
 }) {
   const t = useMobileTranslation()
   const styles = useThemedStyles(stylesSheet)
@@ -57,7 +62,7 @@ export function MobileHomeAutomationsTab(props: {
   const hostId = host?.id ?? null
   const { onHostChange } = props
   useEffect(() => {
-    onHostChange(hostId)
+    onHostChange?.(hostId)
   }, [hostId, onHostChange])
   const tabTitle = useMobileHomeTabTitle()
   const title = t('home.tabs.automations', 'Automations')
@@ -74,9 +79,32 @@ export function MobileHomeAutomationsTab(props: {
       desktop: hostTitle
     })
   })
+  const hostConnected = hostId != null && props.hostStates[hostId] === 'connected'
   return (
     <>
-      <MobileHomeTabHeader title={title} tabTitle={tabTitle} computer={host ? computer : null} />
+      <MobileHomeTabHeader
+        title={title}
+        tabTitle={tabTitle}
+        computer={host ? computer : null}
+        leading={
+          props.onBack ? (
+            <NavBarButton
+              icon={ChevronLeft}
+              accessibilityLabel={t('common.back', 'Back')}
+              onPress={props.onBack}
+            />
+          ) : undefined
+        }
+        trailing={
+          props.onCreateAutomation && hostId && hostConnected ? (
+            <NavBarButton
+              icon={Plus}
+              accessibilityLabel={t('home.automationsTab.newAutomation', 'New automation')}
+              onPress={() => props.onCreateAutomation?.(hostId)}
+            />
+          ) : undefined
+        }
+      />
       <ScrollAnimated.ScrollView
         {...tabTitle.scrollProps}
         contentContainerStyle={{ paddingBottom: props.bottomInset }}

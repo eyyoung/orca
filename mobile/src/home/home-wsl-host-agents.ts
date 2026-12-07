@@ -1,4 +1,5 @@
-// Each desktop's own WSL hosts' agents on Home, listed under that desktop and labelled with the host.
+// Relayed sub-hosts' agents on Home (SSH, remote Linux orcad, WSL), listed under their relaying
+// desktop, deduplicated by installationId against direct pairings and other relaying desktops.
 import type { MobileRelayHost } from '../../../src/shared/remote-runtime/relay/mobile-relay-hosts-contract'
 import {
   homeAgentEntries,
@@ -7,44 +8,101 @@ import {
 } from '../worktree/catalog/home-worktree-info'
 import type { Worktree } from '../worktree/workspace-list/workspace-list-types'
 
-/** Only the desktop's own WSL hosts that are up and announce row changes; no other relayed server. */
-export function homeWslHosts(hosts: readonly MobileRelayHost[]): MobileRelayHost[] {
-  return hosts.filter(
-    (host) =>
-      host.wsl !== undefined &&
-      host.health === 'available' &&
-      host.rowChanges === true &&
-      host.relay === 'ready'
-  )
+/** Every relayed sub-host that is up and ready to serve relayed RPC calls (WSL, SSH, remote orcad). */
+export function homeRelayedHosts(hosts: readonly MobileRelayHost[]): MobileRelayHost[] {
+  return hosts.filter((host) => host.health === 'available' && host.relay === 'ready')
 }
 
-/** One WSL host Home reads, and the one desktop it reads it through. */
-export type HomeWslHostPick = { desktopHostId: string; host: MobileRelayHost }
+export type HomeRelayedDesktopRead = Readonly<{
+  allHosts: readonly MobileRelayHost[]
+  readyHosts: readonly MobileRelayHost[]
+  supportsDeltas: boolean
+  supportsRowChanges: boolean
+}>
 
-/** Each WSL host once, through the first live desktop in Home's order that lists it. */
-export function pickHomeWslHosts(
+/** One relayed sub-host Home reads, and the relaying desktop it reads it through. */
+export type HomeRelayedHostPick = Readonly<{
+  desktopHostId: string
+  host: MobileRelayHost
+  supportsDeltas: boolean
+  supportsRowChanges: boolean
+}>
+
+export type DirectInstallationsLookup = (desktopHostId: string) => ReadonlySet<string>
+
+function isDirectlyPaired(
+  host: MobileRelayHost,
+  desktopHostId: string,
+  directInstallations?: DirectInstallationsLookup
+): boolean {
+  if (!host.installationId || !directInstallations) {
+    return false
+  }
+  return directInstallations(desktopHostId).has(host.installationId)
+}
+
+/**
+ * Each ready relayed sub-host once, through the first live desktop in Home's order that lists it,
+ * skipping any server this phone already pairs with directly (by installationId).
+ */
+export function pickHomeRelayedHosts(
   hostIds: readonly string[],
-  reads: Readonly<Record<string, readonly MobileRelayHost[] | undefined>>
-): HomeWslHostPick[] {
+  reads: Readonly<Record<string, HomeRelayedDesktopRead | undefined>>,
+  directInstallations?: DirectInstallationsLookup
+): HomeRelayedHostPick[] {
   const picked = new Set<string>()
-  const picks: HomeWslHostPick[] = []
+  const picks: HomeRelayedHostPick[] = []
   for (const desktopHostId of hostIds) {
-    for (const host of reads[desktopHostId] ?? []) {
+    const read = reads[desktopHostId]
+    if (!read) {
+      continue
+    }
+    for (const host of read.readyHosts) {
+      if (isDirectlyPaired(host, desktopHostId, directInstallations)) {
+        continue
+      }
       const identity = host.installationId ?? `${desktopHostId}\n${host.hostId}`
       if (!picked.has(identity)) {
         picked.add(identity)
-        picks.push({ desktopHostId, host })
+        picks.push({
+          desktopHostId,
+          host,
+          supportsDeltas: read.supportsDeltas,
+          supportsRowChanges: read.supportsRowChanges
+        })
       }
     }
   }
   return picks
 }
 
+/** Non-directly-paired relayed sub-hosts per desktop (including offline ones, for Servers tab display). */
+export function listRelayedHostsByDesktop(
+  hostIds: readonly string[],
+  reads: Readonly<Record<string, HomeRelayedDesktopRead | undefined>>,
+  directInstallations?: DirectInstallationsLookup
+): Readonly<Record<string, readonly MobileRelayHost[]>> {
+  const result: Record<string, readonly MobileRelayHost[]> = {}
+  for (const desktopHostId of hostIds) {
+    const read = reads[desktopHostId]
+    if (!read || read.allHosts.length === 0) {
+      continue
+    }
+    const visible = read.allHosts.filter(
+      (host) => !isDirectlyPaired(host, desktopHostId, directInstallations)
+    )
+    if (visible.length > 0) {
+      result[desktopHostId] = visible
+    }
+  }
+  return result
+}
+
 type Projected = { hostId: string; label: string; entries: readonly HomeAgentEntry[] }
 const projected = new WeakMap<readonly Worktree[], Projected>()
 
 // Cached per rows array: a delta that changed nothing keeps the array, and so the entries.
-function wslHostAgentEntries(
+function relayedHostAgentEntries(
   rows: readonly Worktree[],
   host: Pick<MobileRelayHost, 'hostId' | 'label'>
 ): readonly HomeAgentEntry[] {
@@ -60,10 +118,10 @@ function wslHostAgentEntries(
   return entries
 }
 
-/** Each desktop's live agents with its WSL hosts' agents added; unchanged when there are none. */
-export function withWslHostAgents(
+/** Each desktop's live agents with its relayed sub-hosts' agents added; unchanged when there are none. */
+export function withRelayedHostAgents(
   worktreeInfo: Readonly<Record<string, HostWorktreeInfo>>,
-  picks: readonly HomeWslHostPick[],
+  picks: readonly HomeRelayedHostPick[],
   rows: readonly (readonly Worktree[] | undefined)[]
 ): Readonly<Record<string, HostWorktreeInfo>> {
   const added = new Map<string, HomeAgentEntry[]>()
@@ -71,7 +129,7 @@ export function withWslHostAgents(
     const info = worktreeInfo[desktopHostId]
     const hostRows = rows[at]
     // Only beside the desktop's own live list: an offline desktop shows what its agents last were.
-    const entries = info?.agents && hostRows?.length ? wslHostAgentEntries(hostRows, host) : []
+    const entries = info?.agents && hostRows?.length ? relayedHostAgentEntries(hostRows, host) : []
     if (info?.agents && entries.length > 0) {
       const agents = added.get(desktopHostId) ?? [...info.agents]
       agents.push(...entries)

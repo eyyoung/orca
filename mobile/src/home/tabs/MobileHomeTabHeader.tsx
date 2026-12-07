@@ -79,6 +79,8 @@ export function useMobileHomeTabTitle(options: { refreshable?: boolean } = {}) {
 export function MobileHomeTabHeader(props: {
   title: string
   tabTitle: MobileHomeTabTitleState
+  /** Optional leading button (e.g. Back when a tab screen is pushed as a standalone route). */
+  leading?: ReactNode
   /** At most two NavBarButtons. */
   trailing?: ReactNode
   computer?: HomeTabComputer | null
@@ -89,6 +91,7 @@ export function MobileHomeTabHeader(props: {
   return (
     <NavBar
       grouped
+      leading={props.leading}
       title={props.title}
       subtitle={computer ? computer.label : undefined}
       center={

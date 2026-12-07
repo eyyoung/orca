@@ -2613,7 +2613,6 @@
     },
     "tabs": {
       "automations": "Automatisations",
-      "feed": "Activité",
       "usage": "Utilisation",
       "agents": "Agents",
       "bots": "Bots",
@@ -2631,14 +2630,9 @@
       "addAccountsOnComputer": "Ajoutez des comptes dans Paramètres → Comptes sur l'ordinateur.",
       "openComputerAccountsHint": "Ouvre les comptes de cet ordinateur"
     },
-    "activeAgents": {
-      "heading": "Actifs",
-      "seeAll": "Voir tous les agents"
-    },
     "bots": {
       "newGroupOn": "Créer un groupe sur",
       "noBotsTitle": "Aucun bot pour l’instant",
-      "seeAll": "Voir tous les bots",
       "offOneBody": "Pour les activer, ouvrez Orca sur {{host}} et allez dans Paramètres › Bots › Activer les bots.",
       "offServerBody": "Pour les activer, ouvrez Orca sur {{desktop}} et allez dans Paramètres › Bots › Activer les bots sur {{host}}.",
       "offManyTitle": "Les bots sont désactivés sur vos ordinateurs",
@@ -6367,10 +6361,8 @@
   },
   "agents": {
     "list": {
-      "idleCount": "Inactifs : {{count}}",
       "offlineTitle": "{{desktop}} est hors ligne",
       "offlineMessage": "Reconnectez-le pour ouvrir cet agent.",
-      "actions": "Actions pour {{title}}",
       "workers_many": "{{count}} workers",
       "workers_one": "{{count}} worker",
       "workers_other": "{{count}} workers",
@@ -6378,9 +6370,6 @@
       "emptyTitle": "Aucun agent en cours d'exécution",
       "emptyBody": "Démarrez un agent dans n'importe quel espace de travail : il apparaîtra ici.",
       "unread": "Non lu",
-      "hideWorkers": "Masquer {{workers}}",
-      "showWorkers": "Afficher {{workers}}",
-      "pairComputer": "Appairez un ordinateur pour voir ses agents ici.",
       "noComputerTitle": "Aucun ordinateur connecté",
       "noComputerBody": "Les agents s’affichent ici dès qu’un ordinateur se connecte.",
       "loading": "Chargement des agents…"
@@ -6400,31 +6389,17 @@
       "status": "Statut",
       "workspace": "Espace de travail",
       "project": "Projet",
-      "agent": "Agent",
-      "computer": "Ordinateur"
+      "agent": "Agent"
     },
     "options": {
-      "groupBy": "Grouper par",
       "showWorkers": "Afficher les workers",
       "unreadOnly": "Non lus uniquement",
       "markAllRead": "Tout marquer comme lu",
       "clearFinished": "Retirer les agents terminés",
       "more": "Plus"
     },
-    "search": {
-      "placeholder": "Rechercher des agents"
-    },
     "sections": {
-      "needsYou": "Nécessitent votre attention",
-      "failed": "Échec",
-      "working": "En cours",
-      "done": "Terminés",
-      "offline": "Hors ligne",
-      "offlineSeenAgo": "Hors ligne · vu il y a {{ago}}",
-      "offlineSeenJustNow": "Hors ligne · vu à l'instant",
-      "seenAgo": "Vu il y a {{ago}}",
-      "seenJustNow": "Vu à l'instant",
-      "clear": "Effacer"
+      "offline": "Hors ligne"
     },
     "swipe": {
       "read": "Lu",
@@ -6440,8 +6415,6 @@
       "activeLabel": "Filtre, filtres actifs : {{count}}",
       "reset": "Réinitialiser",
       "done": "Terminé",
-      "computer": "Ordinateur",
-      "allComputers": "Tous les ordinateurs",
       "show": "Afficher",
       "workers": "Workers"
     }
