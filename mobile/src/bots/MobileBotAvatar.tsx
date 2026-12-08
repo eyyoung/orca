@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Image, StyleSheet, Text, View } from 'react-native'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import type { MobileBotAvatarSource } from './host-bot-row-facts'
@@ -30,20 +31,31 @@ export function MobileBotAvatar({
   size?: number
   circular?: boolean
 }) {
+  const [failedUri, setFailedUri] = useState<string | null>(null)
   const styles = useThemedStyles(stylesSheet)
   const upload = useBotAvatarUpload(
     avatar.kind === 'upload' ? avatar.botId : null,
     avatar.kind === 'upload' ? avatar.avatar : null
   )
   const frame = { width: size, height: size, borderRadius: circular ? size / 2 : size / 4 }
-  const picture = (uri: string) => (
-    <Image source={{ uri }} style={[styles.tile, frame]} accessibilityIgnoresInvertColors />
-  )
   if (avatar.kind === 'image') {
-    return picture(avatar.uri)
+    return (
+      <Image
+        source={{ uri: avatar.uri }}
+        style={[styles.tile, frame]}
+        accessibilityIgnoresInvertColors
+      />
+    )
   }
-  if (upload) {
-    return picture(upload)
+  if (upload && failedUri !== upload) {
+    return (
+      <Image
+        source={{ uri: upload }}
+        style={[styles.tile, frame]}
+        accessibilityIgnoresInvertColors
+        onError={() => setFailedUri(upload)}
+      />
+    )
   }
   if (avatar.kind !== 'mascot') {
     return (

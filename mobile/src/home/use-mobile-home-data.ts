@@ -7,6 +7,7 @@ import {
   type QueryObserverResult
 } from '@tanstack/react-query'
 import { warmUpWebShell } from '../../modules/orca-mobile-web-shell/src/index'
+import { buildActivityBotIndex } from '../activity/activity-bot-resolution'
 import {
   computeActivityBadgeRollup,
   type ActivityCommandInput
@@ -183,24 +184,6 @@ export function useMobileHomeData() {
   const agentActivity = useAgentActivityWrites(allClients, refetchHostAgents)
   const { pendingActivity } = agentActivity
 
-  const activityCommandInput = useMemo<ActivityCommandInput>(
-    () => ({
-      hosts: sortedHosts,
-      hostStates,
-      worktreeInfo,
-      now,
-      pendingActivity,
-      marks: activityMarks,
-      statusByRowKey: structuredOverlay.statusByRowKey,
-      lastMessageCache: structuredOverlay.lastMessageCache
-    }),
-    [sortedHosts, hostStates, worktreeInfo, now, pendingActivity, activityMarks, structuredOverlay]
-  )
-  const activityBadges = useMemo(
-    () => computeActivityBadgeRollup(activityCommandInput),
-    [activityCommandInput]
-  )
-
   const connectedHosts = useMemo(
     () => sortedHosts.filter((host) => hostStates[host.id] === 'connected'),
     [sortedHosts, hostStates]
@@ -223,6 +206,34 @@ export function useMobileHomeData() {
     now,
     subscribed: homeFocused
   })
+  const activityBotIndex = useMemo(() => buildActivityBotIndex(bots.computers), [bots.computers])
+  const activityCommandInput = useMemo<ActivityCommandInput>(
+    () => ({
+      hosts: sortedHosts,
+      hostStates,
+      worktreeInfo,
+      now,
+      pendingActivity,
+      marks: activityMarks,
+      statusByRowKey: structuredOverlay.statusByRowKey,
+      lastMessageCache: structuredOverlay.lastMessageCache,
+      botIndex: activityBotIndex
+    }),
+    [
+      sortedHosts,
+      hostStates,
+      worktreeInfo,
+      now,
+      pendingActivity,
+      activityMarks,
+      structuredOverlay,
+      activityBotIndex
+    ]
+  )
+  const activityBadges = useMemo(
+    () => computeActivityBadgeRollup(activityCommandInput),
+    [activityCommandInput]
+  )
   const homeListsReady =
     hostCatalogLoaded &&
     (hostCatalog.length === 0 ||

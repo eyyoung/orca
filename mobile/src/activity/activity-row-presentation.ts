@@ -5,8 +5,10 @@ import { formatAgentTypeLabel } from '../../../src/shared/agent-status/presentat
 import { agentVerdictStatusLine } from '../../../src/shared/agent-status/presentation/agent-verdict-status-line'
 import { withoutNativeChatVisualDirectiveLines } from '../../../src/shared/native-chat/visuals/native-chat-visual-directive'
 import type { RuntimeWorktreeAgentRow } from '../../../src/shared/worktree/catalog/runtime-worktree-contracts'
+import type { WorktreeStatus } from '../../../src/shared/worktree/row-display/worktree-status-rollup'
 import type { Translate } from '../i18n/mobile-i18n'
 import type { AgentDotState } from '../worktree/agent-lineage/agent-row-display'
+import type { ActivityBotRole } from './activity-bot-resolution'
 
 export type ActivityInterventionReason = 'approval' | 'question' | 'failed' | 'usage-limit' | null
 
@@ -217,6 +219,8 @@ export function buildActivityMetadataSegments(args: {
   workspaceName: string
   branch: string
   showDesktop: boolean
+  botName?: string | null
+  botRole?: ActivityBotRole
 }): ActivityMetadataSegments {
   const agentLabel = formatAgentTypeLabel(args.agentType)
   const hostLabel = args.executionHostLabel?.trim()
@@ -224,9 +228,19 @@ export function buildActivityMetadataSegments(args: {
     : args.showDesktop && args.desktopLabel?.trim()
       ? args.desktopLabel.trim()
       : null
-  const repo = args.repo.trim()
-  const ws = args.workspaceName.trim()
-  const branch = args.branch.trim()
+  const botLower = args.botName?.trim().toLowerCase() ?? ''
+  const rawRepo = args.repo.trim()
+  const rawWs = args.workspaceName.trim()
+  const rawBranch = args.branch.trim()
+  // Bot home folders live in the hidden synthetic "Bots" project group, not a user repository.
+  const isHiddenBotsGroup =
+    args.botRole === 'home' && rawRepo.toLowerCase() === 'bots' && rawBranch.length === 0
+  const repo =
+    rawRepo && !isHiddenBotsGroup && (!botLower || rawRepo.toLowerCase() !== botLower)
+      ? rawRepo
+      : ''
+  const ws = rawWs && (!botLower || rawWs.toLowerCase() !== botLower) ? rawWs : ''
+  const branch = rawBranch && (!botLower || rawBranch.toLowerCase() !== botLower) ? rawBranch : ''
   const repoLower = repo.toLowerCase()
 
   let workspaceBranchLabel: string | null = null
@@ -248,4 +262,50 @@ export function buildActivityMetadataSegments(args: {
     repoLabel: repo || null,
     workspaceBranchLabel
   }
+}
+
+export type ActivitySpinnerGlyphStatus = WorktreeStatus | 'blocked' | 'waiting'
+
+export const ACTIVITY_GLYPH_STATUS: Record<AgentDotState, ActivitySpinnerGlyphStatus> = {
+  working: 'working',
+  monitoring: 'monitoring',
+  blocked: 'blocked',
+  waiting: 'waiting',
+  permission: 'permission',
+  failed: 'failed',
+  done: 'done',
+  interrupted: 'interrupted',
+  unconfirmed: 'unconfirmed',
+  idle: 'inactive',
+  unverifiable: 'inactive'
+}
+
+/** Corner badge for a Bot Home avatar: urgent, failed/unconfirmed, usage-limit, or active; clean otherwise. */
+export function activityBotAvatarBadgeFor(args: {
+  dotState: AgentDotState
+  shownReason: ActivityInterventionReason
+  stale: boolean
+  locallyCleared: boolean
+}): 'usage-limit' | ActivitySpinnerGlyphStatus | null {
+  if (args.stale || args.locallyCleared) {
+    return null
+  }
+  if (args.shownReason === 'usage-limit') {
+    return 'usage-limit'
+  }
+  if (
+    args.shownReason === 'approval' ||
+    args.shownReason === 'question' ||
+    args.shownReason === 'failed' ||
+    args.dotState === 'blocked' ||
+    args.dotState === 'waiting' ||
+    args.dotState === 'permission' ||
+    args.dotState === 'failed' ||
+    args.dotState === 'unconfirmed' ||
+    args.dotState === 'working' ||
+    args.dotState === 'monitoring'
+  ) {
+    return ACTIVITY_GLYPH_STATUS[args.dotState]
+  }
+  return null
 }

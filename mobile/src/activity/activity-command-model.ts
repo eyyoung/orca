@@ -1,6 +1,7 @@
 import { formatAgentTypeLabel } from '../../../src/shared/agent-status/presentation/agent-type-label'
 import type { AgentListGroupBy, AgentListView } from '../agents/agent-list-model'
 import { listedAgentVerdict } from '../agents/agent-list-rows'
+import { createActivityBotResolutionContext } from './activity-bot-resolution'
 import {
   applyFrozenKeyOrder,
   NO_ACTIVITY_RANKS,
@@ -18,6 +19,7 @@ import {
   type ActivityHostFilter
 } from './activity-row-builder'
 
+export type { ActivityBotIndex, ActivityBotRole, ActivityRowBot } from './activity-bot-resolution'
 export type {
   ActivityBadgeRollup,
   ActivityCommandInput,
@@ -107,7 +109,9 @@ function sectionDescriptorFor(
     return {
       key: `${row.hostId}:${row.entry.repo}`,
       kind: 'project',
-      title: row.entry.repo || row.entry.workspaceName,
+      title:
+        row.entry.repo ||
+        (row.bot && row.botRole === 'home' ? row.bot.name : row.entry.workspaceName),
       hostId: row.hostId
     }
   }
@@ -115,7 +119,7 @@ function sectionDescriptorFor(
     return {
       key: `${row.hostId}:${row.entry.worktreeId}`,
       kind: 'workspace',
-      title: row.entry.workspaceName,
+      title: row.bot && row.botRole === 'home' ? row.bot.name : row.entry.workspaceName,
       hostId: row.hostId
     }
   }
@@ -186,7 +190,8 @@ export function buildActivityCommandModel(
   const { view, statusFilter, hostFilter } = options
   const query = options.query.trim().toLowerCase()
   const hostNameById = new Map(input.hosts.map((host) => [host.id, host.name]))
-  const builtHosts = input.hosts.map((host) => buildHostCommandRows(input, host.id))
+  const botContext = createActivityBotResolutionContext(input.worktreeInfo, input.botIndex)
+  const builtHosts = input.hosts.map((host) => buildHostCommandRows(input, host.id, botContext))
   const anyLive = builtHosts.some((host) => host.live)
   const nameDesktop = input.hosts.length > 1 && hostFilter === null
 

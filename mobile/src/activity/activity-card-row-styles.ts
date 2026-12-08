@@ -41,6 +41,32 @@ export const activityCardRowStylesSheet = themedStyleSheet((colors) => ({
     gap: 4,
     minWidth: 0
   },
+  botHomeContent: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    minWidth: 0
+  },
+  botAvatarWrap: {
+    position: 'relative',
+    width: 32,
+    height: 32,
+    marginTop: 2,
+    flexShrink: 0
+  },
+  botAvatarBadge: {
+    position: 'absolute',
+    right: -5,
+    bottom: -5,
+    borderRadius: 12,
+    backgroundColor: colors.sheetGroup,
+    padding: 1
+  },
+  botBody: {
+    flex: 1,
+    gap: 4,
+    minWidth: 0
+  },
   dimmed: {
     opacity: 0.52
   },
@@ -88,7 +114,9 @@ export const activityCardRowStylesSheet = themedStyleSheet((colors) => ({
   },
   preview: {
     ...type.rowSubtitle,
-    color: colors.textSecondary,
+    color: colors.textSecondary
+  },
+  previewIndented: {
     paddingLeft: 22
   },
   previewAttention: {
@@ -98,8 +126,37 @@ export const activityCardRowStylesSheet = themedStyleSheet((colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingLeft: 22,
     minWidth: 0
+  },
+  line3Indented: {
+    paddingLeft: 22
+  },
+  workerBotBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    flexShrink: 1,
+    minWidth: 44,
+    maxWidth: 124
+  },
+  metaBotName: {
+    ...type.meta,
+    color: colors.textPrimary,
+    fontWeight: '500',
+    flexShrink: 1,
+    minWidth: 36,
+    maxWidth: 124
+  },
+  workerBotName: {
+    ...type.meta,
+    color: colors.textPrimary,
+    fontWeight: '500',
+    flexShrink: 1,
+    minWidth: 0
+  },
+  metaSep: {
+    ...type.meta,
+    color: colors.textMuted
   },
   metaLead: {
     flexDirection: 'row',
@@ -115,20 +172,21 @@ export const activityCardRowStylesSheet = themedStyleSheet((colors) => ({
     ...type.meta,
     color: colors.textSecondary,
     fontWeight: '500',
-    flexShrink: 0,
+    flexShrink: 1,
+    minWidth: 48,
     maxWidth: 112
   },
   metaRepo: {
     ...type.meta,
     color: colors.textSecondary,
     fontWeight: '500',
-    flexShrink: 1,
+    flexShrink: 2,
     minWidth: 36
   },
   metaBranch: {
     ...type.meta,
     color: colors.textMuted,
-    flexShrink: 2,
+    flexShrink: 3,
     minWidth: 0
   },
   line3Trailing: {

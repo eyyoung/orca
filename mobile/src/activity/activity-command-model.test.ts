@@ -447,6 +447,63 @@ describe('Activity command model, structured overlay, rank lock & presentation',
       repoLabel: 'orca',
       workspaceBranchLabel: 'activity-v1 / feat/v1'
     })
+
+    // Bot Home omits hidden "Bots" group and does not repeat botName in repo or workspaceBranchLabel
+    expect(
+      buildActivityMetadataSegments({
+        agentType: 'claude',
+        desktopLabel: 'MacMini',
+        repo: 'Bots',
+        workspaceName: 'Atlas',
+        branch: '',
+        showDesktop: true,
+        botName: 'Atlas',
+        botRole: 'home'
+      })
+    ).toEqual({
+      agentLabel: 'Claude',
+      hostLabel: 'MacMini',
+      repoLabel: null,
+      workspaceBranchLabel: null
+    })
+
+    // Bot Home keeps distinct real repo/branch context while still omitting duplicate botName
+    expect(
+      buildActivityMetadataSegments({
+        agentType: 'claude',
+        desktopLabel: 'MacMini',
+        repo: 'orca',
+        workspaceName: 'Atlas',
+        branch: 'main',
+        showDesktop: false,
+        botName: 'Atlas',
+        botRole: 'home'
+      })
+    ).toEqual({
+      agentLabel: 'Claude',
+      hostLabel: null,
+      repoLabel: 'orca',
+      workspaceBranchLabel: 'main'
+    })
+
+    // Bot Worker keeps repo/branch context without duplicating botName
+    expect(
+      buildActivityMetadataSegments({
+        agentType: 'codex',
+        desktopLabel: 'MacMini',
+        repo: 'orca',
+        workspaceName: 'fix-auth',
+        branch: 'feat/fix-auth',
+        showDesktop: false,
+        botName: 'Atlas',
+        botRole: 'worker'
+      })
+    ).toEqual({
+      agentLabel: 'Codex',
+      hostLabel: null,
+      repoLabel: 'orca',
+      workspaceBranchLabel: 'fix-auth / feat/fix-auth'
+    })
   })
 
   it('caches last non-empty denoised assistant messages and detects structured chats on relayed hosts', () => {

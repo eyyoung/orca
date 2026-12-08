@@ -1,7 +1,7 @@
 import { Bell, ChevronDown, ChevronRight, Eye, EyeOff, RotateCcw, X } from 'lucide-react-native'
 import { memo } from 'react'
 import { Alert, Pressable, Text, View } from 'react-native'
-import { AgentSpinner, type AgentSpinnerStatus } from '../agents/presentation/AgentSpinner'
+import { AgentSpinner } from '../agents/presentation/AgentSpinner'
 import type { ActivityRowHandlers } from '../agents/use-agent-list-row-actions'
 import { mobileBotAvatarSource } from '../bots/host-bot-row-facts'
 import { MobileBotAvatar } from '../bots/MobileBotAvatar'
@@ -16,30 +16,18 @@ import { mobileForkAccessibleName } from '../session/fork/mobile-fork-marked-nam
 import { spacing } from '../theme/mobile-theme'
 import { useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
-import { formatTimeAgo, type AgentDotState } from '../worktree/agent-lineage/agent-row-display'
+import { formatTimeAgo } from '../worktree/agent-lineage/agent-row-display'
 import { areStructurallyEqual } from '../worktree/catalog/structural-equality'
+import { ActivityBotHomeAvatar } from './ActivityCardBotAvatar'
 import { activityCardRowStylesSheet } from './activity-card-row-styles'
 import type { ActivityCommandRow } from './activity-command-model'
 import {
+  ACTIVITY_GLYPH_STATUS,
   activityReasonLabel,
   buildActivityMetadataSegments,
   buildActivityPreviewLine,
   type ActivityInterventionReason
 } from './activity-row-presentation'
-
-const GLYPH_STATUS: Record<AgentDotState, AgentSpinnerStatus> = {
-  working: 'working',
-  monitoring: 'monitoring',
-  blocked: 'blocked',
-  waiting: 'waiting',
-  permission: 'permission',
-  failed: 'failed',
-  done: 'done',
-  interrupted: 'interrupted',
-  unconfirmed: 'unconfirmed',
-  idle: 'inactive',
-  unverifiable: 'inactive'
-}
 
 const WORKER_INDENT = 18
 const TOGGLE_HIT_SLOP = { top: 10, bottom: 10, left: 10, right: 10 } as const
@@ -100,6 +88,10 @@ export const ActivityCardRow = memo(function ActivityCardRow(props: ActivityCard
   const styles = useThemedStyles(activityCardRowStylesSheet)
   const desktopTitle = useHostDisplay(host).title
   const { agent } = row.entry
+  const bot = row.bot
+  const isBotHome = bot !== undefined && row.botRole === 'home' && row.depth === 0
+  const isBotWorker = bot !== undefined && !isBotHome
+  const botAvatar = bot ? mobileBotAvatarSource(bot) : null
   const barColor = accentBarColor(row, colors)
   const shownReason = !row.stale && !row.locallyCleared ? row.reason : null
   const reasonLabel = shownReason ? activityReasonLabel(shownReason, t) : null
@@ -122,7 +114,9 @@ export const ActivityCardRow = memo(function ActivityCardRow(props: ActivityCard
     repo: row.entry.repo,
     workspaceName: row.entry.workspaceName,
     branch: row.entry.branch,
-    showDesktop
+    showDesktop,
+    botName: bot?.name,
+    botRole: row.botRole
   })
   const isNeedsYou = !row.stale && !row.locallyCleared && row.naturalPartition === 'needs-you'
   const time = row.timeAt > 0 ? formatTimeAgo(row.timeAt, now, t) : ''
@@ -183,6 +177,7 @@ export const ActivityCardRow = memo(function ActivityCardRow(props: ActivityCard
       : undefined
 
   const metaSpoken = [
+    bot?.name,
     metadata.agentLabel,
     metadata.hostLabel,
     metadata.repoLabel,
@@ -205,38 +200,19 @@ export const ActivityCardRow = memo(function ActivityCardRow(props: ActivityCard
         trailing={trailingSwipe}
         onSwipeStateChange={props.onSwipeStateChange}
       >
-        {(guardPress) => (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={[
-              row.forked ? mobileForkAccessibleName(row.title, t) : row.title,
-              reasonLabel,
-              row.unread ? t('agents.list.unread', 'Unread') : null,
-              preview || null,
-              metaSpoken,
-              time
-            ]
-              .filter(Boolean)
-              .join(', ')}
-            style={({ pressed }) => [
-              styles.row,
-              row.depth > 0 && { paddingLeft: spacing.md + row.depth * WORKER_INDENT },
-              pressed && styles.rowPressed
-            ]}
-            onPress={guardPress(open)}
-            onLongPress={longPress}
-            delayLongPress={400}
-          >
-            {barColor ? <View style={[styles.accentBar, { backgroundColor: barColor }]} /> : null}
-            <View style={[styles.body, (row.stale || row.locallyCleared) && styles.dimmed]}>
-              {/* Line 1: 16px status spinner + optional reason pill + title + relative time + unread bell */}
+        {(guardPress) => {
+          const cardLines = (
+            <>
+              {/* Line 1: [16px status spinner for non-Bot-Home] + optional reason pill + title + time + unread bell */}
               <View style={styles.line1}>
-                <View style={styles.spinnerSlot}>
-                  <AgentSpinner
-                    status={GLYPH_STATUS[row.dotState]}
-                    workingMode={agent.workingMode}
-                  />
-                </View>
+                {isBotHome ? null : (
+                  <View style={styles.spinnerSlot}>
+                    <AgentSpinner
+                      status={ACTIVITY_GLYPH_STATUS[row.dotState]}
+                      workingMode={agent.workingMode}
+                    />
+                  </View>
+                )}
                 {reasonLabel && badgeStyle ? (
                   <View
                     style={[styles.reasonPill, { backgroundColor: badgeStyle.backgroundColor }]}
@@ -266,20 +242,35 @@ export const ActivityCardRow = memo(function ActivityCardRow(props: ActivityCard
               {/* Line 2: Progress / summary (2 lines for needs-you, 1 line otherwise) */}
               {preview ? (
                 <Text
-                  style={[styles.preview, isNeedsYou && styles.previewAttention]}
+                  style={[
+                    styles.preview,
+                    !isBotHome && styles.previewIndented,
+                    isNeedsYou && styles.previewAttention
+                  ]}
                   numberOfLines={isNeedsYou ? 2 : 1}
                 >
                   {preview}
                 </Text>
               ) : null}
 
-              {/* Line 3: Context metadata ([icon + Agent] · host · repo · worktree/branch · [workers ▾]) */}
-              <View style={styles.line3}>
+              {/* Line 3: Context metadata with explicit Bot attribution for Home and Worker rows */}
+              <View style={[styles.line3, !isBotHome && styles.line3Indented]}>
+                {isBotHome && bot ? (
+                  <Text style={styles.metaBotName} numberOfLines={1}>
+                    {bot.name}
+                  </Text>
+                ) : isBotWorker && bot && botAvatar ? (
+                  <View style={styles.workerBotBadge}>
+                    <MobileBotAvatar avatar={botAvatar} size={14} />
+                    <Text style={styles.workerBotName} numberOfLines={1}>
+                      {bot.name}
+                    </Text>
+                  </View>
+                ) : null}
                 <View style={styles.metaLead}>
-                  {row.entry.bot ? (
-                    <MobileBotAvatar avatar={mobileBotAvatarSource(row.entry.bot)} size={13} />
-                  ) : agent.agentType ? (
-                    <MobileAgentIcon agentId={agent.agentType} size={13} />
+                  {bot ? <Text style={styles.metaSep}>·</Text> : null}
+                  {agent.agentType ? (
+                    <MobileAgentIcon agentId={agent.agentType} size={bot ? 12 : 13} />
                   ) : null}
                   <Text style={styles.metaAgent} numberOfLines={1}>
                     {metadata.agentLabel}
@@ -338,9 +329,57 @@ export const ActivityCardRow = memo(function ActivityCardRow(props: ActivityCard
                   ) : null}
                 </View>
               </View>
-            </View>
-          </Pressable>
-        )}
+            </>
+          )
+
+          return (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={[
+                row.forked ? mobileForkAccessibleName(row.title, t) : row.title,
+                reasonLabel,
+                row.unread ? t('agents.list.unread', 'Unread') : null,
+                preview || null,
+                metaSpoken,
+                time
+              ]
+                .filter(Boolean)
+                .join(', ')}
+              style={({ pressed }) => [
+                styles.row,
+                row.depth > 0 && { paddingLeft: spacing.md + row.depth * WORKER_INDENT },
+                pressed && styles.rowPressed
+              ]}
+              onPress={guardPress(open)}
+              onLongPress={longPress}
+              delayLongPress={400}
+            >
+              {barColor ? <View style={[styles.accentBar, { backgroundColor: barColor }]} /> : null}
+              {isBotHome && botAvatar ? (
+                <View
+                  style={[
+                    styles.botHomeContent,
+                    (row.stale || row.locallyCleared) && styles.dimmed
+                  ]}
+                >
+                  <ActivityBotHomeAvatar
+                    avatar={botAvatar}
+                    dotState={row.dotState}
+                    shownReason={shownReason}
+                    stale={row.stale}
+                    locallyCleared={row.locallyCleared}
+                    workingMode={agent.workingMode}
+                  />
+                  <View style={styles.botBody}>{cardLines}</View>
+                </View>
+              ) : (
+                <View style={[styles.body, (row.stale || row.locallyCleared) && styles.dimmed]}>
+                  {cardLines}
+                </View>
+              )}
+            </Pressable>
+          )
+        }}
       </SwipeRowActions>
     </View>
   )

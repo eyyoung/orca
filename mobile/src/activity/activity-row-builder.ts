@@ -17,6 +17,14 @@ import {
 } from '../worktree/agent-lineage/agent-row-lineage'
 import type { HomeAgentEntry, HostWorktreeInfo } from '../worktree/catalog/home-worktree-info'
 import {
+  createActivityBotResolutionContext,
+  resolveActivityEntryBot,
+  type ActivityBotIndex,
+  type ActivityBotResolutionContext,
+  type ActivityBotRole,
+  type ActivityRowBot
+} from './activity-bot-resolution'
+import {
   isRowClearedLocally,
   isSettledClearableState,
   resolveHybridUnread,
@@ -46,6 +54,7 @@ export type ActivityCommandInput = Readonly<{
   marks: MobileActivityMarksSnapshot
   statusByRowKey: ReadonlyMap<string, AgentSessionStatusSummary>
   lastMessageCache: ReadonlyMap<string, string>
+  botIndex?: ActivityBotIndex
 }>
 
 export type ActivityCommandRow = Readonly<
@@ -56,6 +65,8 @@ export type ActivityCommandRow = Readonly<
     locallyCleared: boolean
     overlay?: AgentSessionStatusSummary
     cachedLastMessage?: string
+    bot?: ActivityRowBot
+    botRole?: ActivityBotRole
     naturalPartition: ActivityPartition
     naturalSubRank: number
     workers: readonly ActivityCommandRow[]
@@ -68,7 +79,8 @@ function rowKeyOf(hostId: string, server: string | undefined, paneKey: string): 
 
 export function buildHostCommandRows(
   input: ActivityCommandInput,
-  hostId: string
+  hostId: string,
+  sharedBotContext?: ActivityBotResolutionContext
 ): { roots: ActivityCommandRow[]; live: boolean } {
   const info = input.worktreeInfo[hostId]
   const connected = input.hostStates[hostId] === 'connected'
@@ -80,11 +92,14 @@ export function buildHostCommandRows(
   const entryByKey = new Map(
     entries.map((entry) => [rowKeyOf(hostId, entry.executionHost?.id, entry.agent.paneKey), entry])
   )
+  const botContext =
+    sharedBotContext ?? createActivityBotResolutionContext(input.worktreeInfo, input.botIndex)
 
   const toRow = (
     node: AgentRowNode,
     depth: number,
-    server: string | undefined
+    server: string | undefined,
+    inheritedBot?: ActivityRowBot
   ): ActivityCommandRow | null => {
     const key = rowKeyOf(hostId, server, node.row.paneKey)
     const entry = entryByKey.get(key)
@@ -128,6 +143,15 @@ export function buildHostCommandRows(
       locallyCleared
     })
     const cachedLastMessage = input.lastMessageCache.get(key)
+    const resolvedBot = resolveActivityEntryBot(botContext, hostId, entry)
+    const bot = resolvedBot?.bot ?? inheritedBot
+    // Level 4: descendants of a bot row inherit its attribution as workers (both nested and surfaced).
+    const botRole: ActivityBotRole | undefined =
+      bot === undefined
+        ? undefined
+        : depth > 0 && inheritedBot
+          ? 'worker'
+          : (resolvedBot?.botRole ?? 'worker')
     return {
       key,
       hostId,
@@ -146,18 +170,20 @@ export function buildHostCommandRows(
       locallyCleared,
       ...(overlay ? { overlay } : {}),
       ...(cachedLastMessage ? { cachedLastMessage } : {}),
+      ...(bot && botRole ? { bot, botRole } : {}),
       naturalPartition,
       naturalSubRank,
-      workers: node.children.flatMap((child) => descendants(child, depth + 1, server))
+      workers: node.children.flatMap((child) => descendants(child, depth + 1, server, bot))
     }
   }
 
   const descendants = (
     node: AgentRowNode,
     depth: number,
-    server: string | undefined
+    server: string | undefined,
+    inheritedBot?: ActivityRowBot
   ): ActivityCommandRow[] => {
-    const row = toRow(node, depth, server)
+    const row = toRow(node, depth, server, inheritedBot)
     return row ? [{ ...row, workers: [] }, ...row.workers] : []
   }
 
@@ -211,6 +237,7 @@ export function activityRowMatchesQuery(
   const { agent } = entry
   const fields: (string | null | undefined)[] = [
     row.title,
+    row.bot?.name,
     denoiseAssistantMessage(
       overlay?.lastAssistantMessage ?? agent.lastAssistantMessage,
       agent.prompt
@@ -243,8 +270,9 @@ export function computeActivityBadgeRollup(input: ActivityCommandInput): Activit
   let totalNeedsYou = 0
   const needsYouByHost: Record<string, number> = {}
   const needsYouByRelayedHost: Record<string, number> = {}
+  const botContext = createActivityBotResolutionContext(input.worktreeInfo, input.botIndex)
   for (const host of input.hosts) {
-    const { roots, live } = buildHostCommandRows(input, host.id)
+    const { roots, live } = buildHostCommandRows(input, host.id, botContext)
     if (!live) {
       continue
     }

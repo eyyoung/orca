@@ -98,23 +98,42 @@ export function listRelayedHostsByDesktop(
   return result
 }
 
-type Projected = { hostId: string; label: string; entries: readonly HomeAgentEntry[] }
+type Projected = {
+  hostId: string
+  label: string
+  installationId?: string
+  entries: readonly HomeAgentEntry[]
+}
 const projected = new WeakMap<readonly Worktree[], Projected>()
 
 // Cached per rows array: a delta that changed nothing keeps the array, and so the entries.
 function relayedHostAgentEntries(
   rows: readonly Worktree[],
-  host: Pick<MobileRelayHost, 'hostId' | 'label'>
+  host: Pick<MobileRelayHost, 'hostId' | 'label' | 'installationId'>
 ): readonly HomeAgentEntry[] {
   const cached = projected.get(rows)
-  if (cached && cached.hostId === host.hostId && cached.label === host.label) {
+  if (
+    cached &&
+    cached.hostId === host.hostId &&
+    cached.label === host.label &&
+    cached.installationId === host.installationId
+  ) {
     return cached.entries
   }
   const active = rows.filter((row) => row.isArchived !== true)
-  const executionHost = { id: host.hostId, label: host.label }
+  const executionHost = {
+    id: host.hostId,
+    label: host.label,
+    ...(host.installationId ? { installationId: host.installationId } : {})
+  }
   const entries =
     active.length > 0 ? homeAgentEntries(active).map((entry) => ({ ...entry, executionHost })) : []
-  projected.set(rows, { hostId: host.hostId, label: host.label, entries })
+  projected.set(rows, {
+    hostId: host.hostId,
+    label: host.label,
+    installationId: host.installationId,
+    entries
+  })
   return entries
 }
 
@@ -125,6 +144,7 @@ export function withRelayedHostAgents(
   rows: readonly (readonly Worktree[] | undefined)[]
 ): Readonly<Record<string, HostWorktreeInfo>> {
   const added = new Map<string, HomeAgentEntry[]>()
+  const addedRelayedRows = new Map<string, Record<string, readonly Worktree[]>>()
   for (const [at, { desktopHostId, host }] of picks.entries()) {
     const info = worktreeInfo[desktopHostId]
     const hostRows = rows[at]
@@ -135,15 +155,26 @@ export function withRelayedHostAgents(
       agents.push(...entries)
       added.set(desktopHostId, agents)
     }
+    if (info?.agents && hostRows?.length) {
+      const byExec = addedRelayedRows.get(desktopHostId) ?? {}
+      byExec[host.hostId] = hostRows
+      addedRelayedRows.set(desktopHostId, byExec)
+    }
   }
-  if (added.size === 0) {
+  if (added.size === 0 && addedRelayedRows.size === 0) {
     return worktreeInfo
   }
   const merged: Record<string, HostWorktreeInfo> = { ...worktreeInfo }
-  for (const [desktopHostId, agents] of added) {
+  for (const desktopHostId of new Set([...added.keys(), ...addedRelayedRows.keys()])) {
     const info = worktreeInfo[desktopHostId]
     if (info) {
-      merged[desktopHostId] = { ...info, agents }
+      const agents = added.get(desktopHostId)
+      const relayedRows = addedRelayedRows.get(desktopHostId)
+      merged[desktopHostId] = {
+        ...info,
+        ...(agents ? { agents } : {}),
+        ...(relayedRows ? { relayedRows } : {})
+      }
     }
   }
   return merged

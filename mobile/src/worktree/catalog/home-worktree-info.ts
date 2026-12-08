@@ -1,7 +1,12 @@
 import type { AgentWorkingMode } from '../../../../src/shared/agent-status/contracts/agent-status-types'
+import type { Bot } from '../../../../src/shared/bot-types'
 import type { ExecutionHostId } from '../../../../src/shared/execution-host/execution-host'
 import type { RuntimeWorktreeAgentRow } from '../../../../src/shared/worktree/catalog/runtime-worktree-contracts'
-import type { WorkspaceLineage } from '../../../../src/shared/worktree/lineage-types'
+import type {
+  CrossStoreWorkspaceLineage,
+  WorkspaceLineage,
+  WorkspaceLineageEdge
+} from '../../../../src/shared/worktree/lineage-types'
 import type { Worktree } from '../workspace-list/workspace-list-types'
 import type { WorktreeCatalogSnapshot } from './worktree-catalog-snapshot-client'
 
@@ -20,6 +25,11 @@ export type HomeWorktreeSummary = {
   sidebarStatus?: string
   workingMode?: AgentWorkingMode
   agents?: RuntimeWorktreeAgentRow[]
+  bot?: string
+  botHome?: true
+  workspaceLineage?: WorkspaceLineageEdge | null
+  parentWorktreeId?: string | null
+  crossStoreParent?: CrossStoreWorkspaceLineage
 }
 
 /** One agent on a desktop, with the workspace it runs in. */
@@ -31,11 +41,23 @@ export type HomeAgentEntry = Readonly<{
   agent: RuntimeWorktreeAgentRow
   /** Set when the agent is a bot's chat in its home: the row names and pictures the bot. */
   bot?: HomeAgentBot
-  /** Set when the agent runs on the desktop's own WSL host, not on the desktop itself. */
-  executionHost?: Readonly<{ id: ExecutionHostId; label: string }>
+  /** Set when the agent runs on a relayed execution host, not on the desktop itself. */
+  executionHost?: Readonly<{ id: ExecutionHostId; label: string; installationId?: string }>
+  /** Worktree-level bot attribution and lineage metadata passed through from worktree.ps. */
+  worktreeBot?: string
+  worktreeBotHome?: true
+  workspaceLineage?: WorkspaceLineageEdge | null
+  parentWorktreeId?: string | null
+  crossStoreParent?: CrossStoreWorkspaceLineage
 }>
 
-export type HomeAgentBot = Readonly<{ id: string; name: string; avatar: string | null }>
+export type HomeAgentBot = Readonly<{
+  id: string
+  name: string
+  avatar: string | null
+  avatarColor?: Bot['avatarColor']
+  avatarOutfit?: Bot['avatarOutfit']
+}>
 
 export type HostWorktreeInfo = {
   hostId: string
@@ -45,6 +67,8 @@ export type HostWorktreeInfo = {
   agents?: readonly HomeAgentEntry[]
   /** This connection's rows and folder records from its latest list read, for its bots' workers. */
   rows?: readonly Worktree[]
+  /** Relayed sub-hosts' rows keyed by executionHostId, for multi-hop worker lineage resolution. */
+  relayedRows?: Readonly<Record<string, readonly Worktree[]>>
   workspaceLineage?: Readonly<Record<string, WorkspaceLineage>>
   /** This connection's unread rows, by worktree id. */
   unreadWorktreeIds?: readonly string[]
@@ -61,7 +85,16 @@ export function homeAgentEntries(
   // A WSL host's rows carry these too, so its agents list as the desktop's own do.
   worktrees: readonly Pick<
     HomeWorktreeSummary,
-    'worktreeId' | 'displayName' | 'repo' | 'branch' | 'agents'
+    | 'worktreeId'
+    | 'displayName'
+    | 'repo'
+    | 'branch'
+    | 'agents'
+    | 'bot'
+    | 'botHome'
+    | 'workspaceLineage'
+    | 'parentWorktreeId'
+    | 'crossStoreParent'
   >[],
   botByHomeId: ReadonlyMap<string, HomeAgentBot> = new Map()
 ): HomeAgentEntry[] {
@@ -76,7 +109,12 @@ export function homeAgentEntries(
       repo: worktree.repo,
       branch: worktree.branch,
       agent,
-      ...(bot ? { bot } : {})
+      ...(bot ? { bot } : {}),
+      ...(worktree.bot ? { worktreeBot: worktree.bot } : {}),
+      ...(worktree.botHome ? { worktreeBotHome: worktree.botHome } : {}),
+      ...(worktree.workspaceLineage ? { workspaceLineage: worktree.workspaceLineage } : {}),
+      ...(worktree.parentWorktreeId ? { parentWorktreeId: worktree.parentWorktreeId } : {}),
+      ...(worktree.crossStoreParent ? { crossStoreParent: worktree.crossStoreParent } : {})
     }))
   })
 }
