@@ -5,7 +5,6 @@ import { formatAgentTypeLabel } from '../../../src/shared/agent-status/presentat
 import { agentVerdictStatusLine } from '../../../src/shared/agent-status/presentation/agent-verdict-status-line'
 import { withoutNativeChatVisualDirectiveLines } from '../../../src/shared/native-chat/visuals/native-chat-visual-directive'
 import type { RuntimeWorktreeAgentRow } from '../../../src/shared/worktree/catalog/runtime-worktree-contracts'
-import type { WorktreeStatus } from '../../../src/shared/worktree/row-display/worktree-status-rollup'
 import type { Translate } from '../i18n/mobile-i18n'
 import type { AgentDotState } from '../worktree/agent-lineage/agent-row-display'
 import type { ActivityBotRole } from './activity-bot-resolution'
@@ -262,50 +261,4 @@ export function buildActivityMetadataSegments(args: {
     repoLabel: repo || null,
     workspaceBranchLabel
   }
-}
-
-export type ActivitySpinnerGlyphStatus = WorktreeStatus | 'blocked' | 'waiting'
-
-export const ACTIVITY_GLYPH_STATUS: Record<AgentDotState, ActivitySpinnerGlyphStatus> = {
-  working: 'working',
-  monitoring: 'monitoring',
-  blocked: 'blocked',
-  waiting: 'waiting',
-  permission: 'permission',
-  failed: 'failed',
-  done: 'done',
-  interrupted: 'interrupted',
-  unconfirmed: 'unconfirmed',
-  idle: 'inactive',
-  unverifiable: 'inactive'
-}
-
-/** Corner badge for a Bot Home avatar: urgent, failed/unconfirmed, usage-limit, or active; clean otherwise. */
-export function activityBotAvatarBadgeFor(args: {
-  dotState: AgentDotState
-  shownReason: ActivityInterventionReason
-  stale: boolean
-  locallyCleared: boolean
-}): 'usage-limit' | ActivitySpinnerGlyphStatus | null {
-  if (args.stale || args.locallyCleared) {
-    return null
-  }
-  if (args.shownReason === 'usage-limit') {
-    return 'usage-limit'
-  }
-  if (
-    args.shownReason === 'approval' ||
-    args.shownReason === 'question' ||
-    args.shownReason === 'failed' ||
-    args.dotState === 'blocked' ||
-    args.dotState === 'waiting' ||
-    args.dotState === 'permission' ||
-    args.dotState === 'failed' ||
-    args.dotState === 'unconfirmed' ||
-    args.dotState === 'working' ||
-    args.dotState === 'monitoring'
-  ) {
-    return ACTIVITY_GLYPH_STATUS[args.dotState]
-  }
-  return null
 }

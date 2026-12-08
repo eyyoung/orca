@@ -37,24 +37,38 @@ export const activityCardRowStylesSheet = themedStyleSheet((colors) => ({
     width: 3,
     borderRadius: radii.pill
   },
-  body: {
-    gap: 4,
-    minWidth: 0
-  },
-  botHomeContent: {
+  cardContent: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 10,
     minWidth: 0
   },
-  botAvatarWrap: {
+  leadingAvatarWrap: {
     position: 'relative',
     width: 32,
     height: 32,
     marginTop: 2,
     flexShrink: 0
   },
-  botAvatarBadge: {
+  leadingAvatarWrapCompact: {
+    position: 'relative',
+    width: 24,
+    height: 24,
+    marginTop: 2,
+    flexShrink: 0
+  },
+  // sheetSurface (#f5f5f5 light / #171717 dark) lifts off sheetGroup in both themes and keeps CLI marks high-contrast.
+  agentAvatarTile: {
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.sheetSurface,
+    borderWidth: 1,
+    borderColor: colors.composerBorder,
+    overflow: 'hidden'
+  },
+  avatarBadge: {
     position: 'absolute',
     right: -5,
     bottom: -5,
@@ -62,7 +76,7 @@ export const activityCardRowStylesSheet = themedStyleSheet((colors) => ({
     backgroundColor: colors.sheetGroup,
     padding: 1
   },
-  botBody: {
+  cardBody: {
     flex: 1,
     gap: 4,
     minWidth: 0
@@ -75,13 +89,6 @@ export const activityCardRowStylesSheet = themedStyleSheet((colors) => ({
     alignItems: 'center',
     gap: 6,
     minWidth: 0
-  },
-  spinnerSlot: {
-    width: 16,
-    height: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0
   },
   reasonPill: {
     paddingHorizontal: 6,
@@ -116,9 +123,6 @@ export const activityCardRowStylesSheet = themedStyleSheet((colors) => ({
     ...type.rowSubtitle,
     color: colors.textSecondary
   },
-  previewIndented: {
-    paddingLeft: 22
-  },
   previewAttention: {
     color: colors.textPrimary
   },
@@ -127,9 +131,6 @@ export const activityCardRowStylesSheet = themedStyleSheet((colors) => ({
     alignItems: 'center',
     gap: 4,
     minWidth: 0
-  },
-  line3Indented: {
-    paddingLeft: 22
   },
   workerBotBadge: {
     flexDirection: 'row',

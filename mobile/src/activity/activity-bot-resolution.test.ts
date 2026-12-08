@@ -23,7 +23,10 @@ import {
   buildActivityCommandModel,
   type ActivityCommandInput
 } from './activity-command-model'
-import { activityBotAvatarBadgeFor } from './activity-row-presentation'
+import {
+  activityCardAvatarBadgeFor,
+  resolveActivityCardLeadingPresentation
+} from './activity-card-leading'
 
 const NOW = 20_000_000
 
@@ -615,9 +618,9 @@ describe('Activity multi-host Bot attribution & badge resolution', () => {
     expect(byPane.get('pane-disabled-relayed')?.botRole).toBeUndefined()
   })
 
-  it('shows Bot Home corner status badges for urgent/failed/active states and hides them on done/idle/stale', () => {
+  it('shows corner status badges for urgent/failed/active states and hides them on done/idle/stale/cleared', () => {
     expect(
-      activityBotAvatarBadgeFor({
+      activityCardAvatarBadgeFor({
         dotState: 'blocked',
         shownReason: 'approval',
         stale: false,
@@ -625,7 +628,7 @@ describe('Activity multi-host Bot attribution & badge resolution', () => {
       })
     ).toBe('blocked')
     expect(
-      activityBotAvatarBadgeFor({
+      activityCardAvatarBadgeFor({
         dotState: 'waiting',
         shownReason: 'question',
         stale: false,
@@ -633,7 +636,7 @@ describe('Activity multi-host Bot attribution & badge resolution', () => {
       })
     ).toBe('waiting')
     expect(
-      activityBotAvatarBadgeFor({
+      activityCardAvatarBadgeFor({
         dotState: 'failed',
         shownReason: 'failed',
         stale: false,
@@ -641,7 +644,7 @@ describe('Activity multi-host Bot attribution & badge resolution', () => {
       })
     ).toBe('failed')
     expect(
-      activityBotAvatarBadgeFor({
+      activityCardAvatarBadgeFor({
         dotState: 'unconfirmed',
         shownReason: 'failed',
         stale: false,
@@ -649,7 +652,7 @@ describe('Activity multi-host Bot attribution & badge resolution', () => {
       })
     ).toBe('unconfirmed')
     expect(
-      activityBotAvatarBadgeFor({
+      activityCardAvatarBadgeFor({
         dotState: 'done',
         shownReason: 'usage-limit',
         stale: false,
@@ -657,7 +660,7 @@ describe('Activity multi-host Bot attribution & badge resolution', () => {
       })
     ).toBe('usage-limit')
     expect(
-      activityBotAvatarBadgeFor({
+      activityCardAvatarBadgeFor({
         dotState: 'working',
         shownReason: null,
         stale: false,
@@ -665,7 +668,7 @@ describe('Activity multi-host Bot attribution & badge resolution', () => {
       })
     ).toBe('working')
     expect(
-      activityBotAvatarBadgeFor({
+      activityCardAvatarBadgeFor({
         dotState: 'monitoring',
         shownReason: null,
         stale: false,
@@ -673,7 +676,7 @@ describe('Activity multi-host Bot attribution & badge resolution', () => {
       })
     ).toBe('monitoring')
     expect(
-      activityBotAvatarBadgeFor({
+      activityCardAvatarBadgeFor({
         dotState: 'done',
         shownReason: null,
         stale: false,
@@ -681,7 +684,7 @@ describe('Activity multi-host Bot attribution & badge resolution', () => {
       })
     ).toBeNull()
     expect(
-      activityBotAvatarBadgeFor({
+      activityCardAvatarBadgeFor({
         dotState: 'idle',
         shownReason: null,
         stale: false,
@@ -689,12 +692,126 @@ describe('Activity multi-host Bot attribution & badge resolution', () => {
       })
     ).toBeNull()
     expect(
-      activityBotAvatarBadgeFor({
+      activityCardAvatarBadgeFor({
         dotState: 'working',
         shownReason: 'approval',
         stale: true,
         locallyCleared: false
       })
     ).toBeNull()
+    expect(
+      activityCardAvatarBadgeFor({
+        dotState: 'working',
+        shownReason: 'approval',
+        stale: false,
+        locallyCleared: true
+      })
+    ).toBeNull()
+  })
+
+  it('aligns top-level cards on a 32pt leading slot, compacts nested workers to 24pt, and deduplicates line-3 CLI icons', () => {
+    // Top-level Bot Home: 32pt Bot avatar + inline line-3 CLI icon + Bot name lead
+    expect(
+      resolveActivityCardLeadingPresentation({
+        hasBot: true,
+        botRole: 'home',
+        depth: 0,
+        agentType: 'claude'
+      })
+    ).toEqual({
+      kind: 'bot',
+      slotSize: 32,
+      agentIconSize: 18,
+      agentIconId: 'claude',
+      showLine3AgentIcon: true,
+      showLine3BotBadge: false,
+      showLine3BotName: true
+    })
+
+    // Top-level ordinary session: matching 32pt CLI plate, no duplicate line-3 CLI icon
+    expect(
+      resolveActivityCardLeadingPresentation({
+        hasBot: false,
+        depth: 0,
+        agentType: 'codex'
+      })
+    ).toEqual({
+      kind: 'agent',
+      slotSize: 32,
+      agentIconSize: 18,
+      agentIconId: 'codex',
+      showLine3AgentIcon: false,
+      showLine3BotBadge: false,
+      showLine3BotName: false
+    })
+
+    // Top-level Bot Worker: matching 32pt CLI plate, keeps line-3 Bot badge, drops duplicate CLI icon
+    expect(
+      resolveActivityCardLeadingPresentation({
+        hasBot: true,
+        botRole: 'worker',
+        depth: 0,
+        agentType: 'antigravity'
+      })
+    ).toEqual({
+      kind: 'agent',
+      slotSize: 32,
+      agentIconSize: 18,
+      agentIconId: 'antigravity',
+      showLine3AgentIcon: false,
+      showLine3BotBadge: true,
+      showLine3BotName: false
+    })
+
+    // Nested child rows (depth > 0) align on compact 24pt CLI plates regardless of Bot ownership
+    expect(
+      resolveActivityCardLeadingPresentation({
+        hasBot: true,
+        botRole: 'worker',
+        depth: 1,
+        agentType: 'gemini'
+      })
+    ).toEqual({
+      kind: 'agent',
+      slotSize: 24,
+      agentIconSize: 14,
+      agentIconId: 'gemini',
+      showLine3AgentIcon: false,
+      showLine3BotBadge: true,
+      showLine3BotName: false
+    })
+    expect(
+      resolveActivityCardLeadingPresentation({
+        hasBot: false,
+        depth: 2,
+        agentType: 'unknown'
+      })
+    ).toEqual({
+      kind: 'agent',
+      slotSize: 24,
+      agentIconSize: 14,
+      agentIconId: '__blank__',
+      showLine3AgentIcon: false,
+      showLine3BotBadge: false,
+      showLine3BotName: false
+    })
+
+    // Bot Home with missing/unknown agentType never renders a broken inline icon
+    expect(
+      resolveActivityCardLeadingPresentation({
+        hasBot: true,
+        botRole: 'home',
+        depth: 0,
+        agentType: null
+      })
+    ).toEqual({
+      kind: 'bot',
+      slotSize: 32,
+      agentIconSize: 18,
+      agentIconId: '__blank__',
+      showLine3AgentIcon: false,
+      showLine3BotBadge: false,
+      showLine3BotName: true
+    })
   })
 })
