@@ -8980,5 +8980,29 @@
     "stopping": "Kuyruktaki mesajları göndermeden önce ajanın durmasını bekleyin.",
     "unavailable": "Kuyruktaki mesajları göndermeden önce sohbetin hazır olmasını bekleyin.",
     "working": "Kuyruktaki mesajları göndermeden önce ajanın işini bitirmesini bekleyin."
+  },
+  "activity": {
+    "actions": {
+      "closeTab": "Sekmeyi kapat"
+    },
+    "swipe": {
+      "close": "Kapat"
+    },
+    "closeTab": {
+      "activeTitle": "Bu oturum durdurulup kapatılsın mı?",
+      "settledTitle": "Bu sekme kapatılsın mı?",
+      "stopAndCloseConfirm": "Durdur ve Kapat",
+      "closeConfirm": "Sekmeyi Kapat",
+      "activeMessage": "Bu işlem “{{title}}” için çalışan oturumu durduracak ve sekmesini kapatacaktır. Bu işlem geri alınamaz.",
+      "settledMessage": "Bu işlem “{{title}}” sekmesini kapatacaktır. Bu işlem geri alınamaz.",
+      "splitPaneNote": "Yalnızca bu bölünmüş terminal bölmesi kapatılacaktır.",
+      "pinnedNote": "Bu sekme sabitlenmiş durumda; sabitlemesi kaldırılıp kapatılacak.",
+      "pinnedRefused": "Sabitlenmiş sekme kapatılamadı.",
+      "alreadyClosed": "Bu oturum sekmesi zaten kapalı."
+    },
+    "workerOpen": {
+      "neverStarted": "Bu çalışan, oturum başlamadan önce başarısız oldu.",
+      "offline": "Bu çalışanı açmak için masaüstüne yeniden bağlanın."
+    }
   }
 }

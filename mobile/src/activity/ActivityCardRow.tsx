@@ -1,4 +1,4 @@
-import { Bell, ChevronDown, ChevronRight, Eye, EyeOff, RotateCcw, X } from 'lucide-react-native'
+import { Bell, ChevronDown, ChevronRight, RotateCcw } from 'lucide-react-native'
 import { memo } from 'react'
 import { Alert, Pressable, Text, View } from 'react-native'
 import type { ActivityRowHandlers } from '../agents/use-agent-list-row-actions'
@@ -21,6 +21,7 @@ import { ActivityCardLeadingAvatar } from './ActivityCardLeadingAvatar'
 import { resolveActivityCardLeadingPresentation } from './activity-card-leading'
 import { activityCardRowStylesSheet } from './activity-card-row-styles'
 import type { ActivityCommandRow } from './activity-command-model'
+import { buildActivityRowSwipeActions } from './activity-tab-close'
 import {
   activityReasonLabel,
   buildActivityMetadataSegments,
@@ -146,39 +147,12 @@ export const ActivityCardRow = memo(function ActivityCardRow(props: ActivityCard
     handlers.onLongPress(row)
   }
 
-  const leadingSwipe =
-    row.offline || row.locallyCleared
-      ? undefined
-      : {
-          label: row.unread ? t('agents.swipe.read', 'Read') : t('agents.swipe.unread', 'Unread'),
-          accessibilityLabel: row.unread
-            ? t('agents.actions.markRead', 'Mark as read')
-            : t('agents.actions.markUnread', 'Mark as unread'),
-          icon: row.unread ? Eye : EyeOff,
-          background: colors.accentBlue,
-          foreground: colors.onAccent,
-          onPress: () => handlers.onSetRead([row], row.unread)
-        }
-
-  const trailingSwipe = row.locallyCleared
-    ? {
-        label: t('activity.actions.restore', 'Restore'),
-        accessibilityLabel: t('activity.actions.restore', 'Restore'),
-        icon: RotateCcw,
-        background: colors.accentBlue,
-        foreground: colors.onAccent,
-        onPress: () => handlers.onRestore([row])
-      }
-    : row.clearable && !row.offline
-      ? {
-          label: t('agents.swipe.clear', 'Clear'),
-          accessibilityLabel: t('agents.actions.clear', 'Clear from list'),
-          icon: X,
-          background: colors.textMuted,
-          foreground: colors.onAccent,
-          onPress: () => handlers.onClear([row])
-        }
-      : undefined
+  const { leadingSwipe, trailingSwipe } = buildActivityRowSwipeActions({
+    row,
+    colors,
+    t,
+    handlers
+  })
 
   const metaSpoken = [
     bot?.name,

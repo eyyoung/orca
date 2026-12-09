@@ -10,23 +10,21 @@ import {
   type ActivityPartition
 } from './activity-rank-lock'
 import {
-  activityRowMatchesQuery,
   buildHostCommandRows,
   flattenActivityRows,
-  matchesActivityHostFilter,
   type ActivityCommandInput,
-  type ActivityCommandRow,
-  type ActivityHostFilter
+  type ActivityCommandRow
 } from './activity-row-builder'
+import {
+  activityRowMatchesQuery,
+  matchesActivityHostFilter,
+  type ActivityHostFilter
+} from './activity-row-rollup'
 
 export type { ActivityBotIndex, ActivityBotRole, ActivityRowBot } from './activity-bot-resolution'
-export type {
-  ActivityBadgeRollup,
-  ActivityCommandInput,
-  ActivityCommandRow,
-  ActivityHostFilter
-} from './activity-row-builder'
-export { activityRowMatchesQuery, computeActivityBadgeRollup } from './activity-row-builder'
+export type { ActivityCommandInput, ActivityCommandRow } from './activity-row-builder'
+export type { ActivityBadgeRollup, ActivityHostFilter } from './activity-row-rollup'
+export { activityRowMatchesQuery, computeActivityBadgeRollup } from './activity-row-rollup'
 
 export type ActivityStatusFilter = 'all' | 'needs-you' | 'working' | 'done'
 
@@ -195,6 +193,9 @@ export function buildActivityCommandModel(
   const anyLive = builtHosts.some((host) => host.live)
   const nameDesktop = input.hosts.length > 1 && hostFilter === null
 
+  const isBotWorkerRow = (row: ActivityCommandRow): boolean =>
+    row.botRole === 'worker' || Boolean(row.dispatchId)
+
   const selectRows = (roots: readonly ActivityCommandRow[]): ActivityCommandRow[] => {
     if (query) {
       return flattenActivityRows(roots)
@@ -206,17 +207,26 @@ export function buildActivityCommandModel(
       return flattenActivityRows(roots)
         .filter((row) => matchesActivityHostFilter(row, hostFilter))
         .filter((row) => {
+          if (row.naturalPartition === 'needs-you') {
+            return true
+          }
+          if (isBotWorkerRow(row) || row.depth > 0) {
+            return false
+          }
           const verdict = listedAgentVerdict(row.entry.agent)
-          return verdict
-            ? !verdict.foldedChild || row.naturalPartition === 'needs-you'
-            : row.depth === 0 || row.naturalPartition === 'needs-you'
+          return !verdict?.foldedChild
         })
         .map((row) => ({ ...row, depth: 0, workers: [] }))
     }
     const hostRoots = roots.filter((row) => matchesActivityHostFilter(row, hostFilter))
     const surfacedWorkers = hostRoots.flatMap((root) =>
       root.workers
-        .filter((worker) => worker.naturalPartition === 'needs-you' || worker.locallyCleared)
+        .filter(
+          (worker) =>
+            isBotWorkerRow(worker) ||
+            worker.naturalPartition === 'needs-you' ||
+            worker.locallyCleared
+        )
         .map((worker) => ({ ...worker, depth: 0, workers: [] }))
     )
     const surfacedKeys = new Set(surfacedWorkers.map((worker) => worker.key))

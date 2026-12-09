@@ -8743,5 +8743,29 @@
     "stopping": "Espera a que el agente se detenga antes de enviar los mensajes en cola.",
     "unavailable": "Espera a que la conversación esté lista antes de enviar los mensajes en cola.",
     "working": "Espera a que el agente termine antes de enviar los mensajes en cola."
+  },
+  "activity": {
+    "actions": {
+      "closeTab": "Cerrar pestaña"
+    },
+    "swipe": {
+      "close": "Cerrar"
+    },
+    "closeTab": {
+      "activeTitle": "¿Detener y cerrar esta sesión?",
+      "settledTitle": "¿Cerrar esta pestaña?",
+      "stopAndCloseConfirm": "Detener y cerrar",
+      "closeConfirm": "Cerrar pestaña",
+      "activeMessage": "Esto detendrá la sesión en ejecución de «{{title}}» y cerrará su pestaña. Esta acción no se puede deshacer.",
+      "settledMessage": "Esto cerrará la pestaña de «{{title}}». Esta acción no se puede deshacer.",
+      "splitPaneNote": "Solo se cerrará este panel de terminal dividido.",
+      "pinnedNote": "Esta pestaña está fijada; se desfijará y se cerrará.",
+      "pinnedRefused": "No se pudo cerrar una pestaña fijada.",
+      "alreadyClosed": "Esta pestaña de sesión ya está cerrada."
+    },
+    "workerOpen": {
+      "neverStarted": "Este worker falló antes de que se iniciara una sesión.",
+      "offline": "Vuelve a conectar su escritorio para abrir este worker."
+    }
   }
 }

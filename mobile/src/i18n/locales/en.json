@@ -9190,7 +9190,8 @@
   },
   "activity": {
     "actions": {
-      "restore": "Restore"
+      "restore": "Restore",
+      "closeTab": "Close tab"
     },
     "collapsed": {
       "idleCount": "{{count}} idle",
@@ -9251,6 +9252,25 @@
       "clearedOne": "Cleared from activity",
       "clearedMany": "Cleared {{count}} items",
       "restored": "Restored to activity"
+    },
+    "swipe": {
+      "close": "Close"
+    },
+    "closeTab": {
+      "activeTitle": "Stop and close this session?",
+      "settledTitle": "Close this tab?",
+      "stopAndCloseConfirm": "Stop & Close",
+      "closeConfirm": "Close Tab",
+      "activeMessage": "This will stop the running session for “{{title}}” and close its tab. This action cannot be undone.",
+      "settledMessage": "This will close the tab for “{{title}}”. This action cannot be undone.",
+      "splitPaneNote": "Only this split terminal pane will be closed.",
+      "pinnedNote": "This tab is pinned and will be unpinned and closed.",
+      "pinnedRefused": "Couldn’t close a pinned tab.",
+      "alreadyClosed": "This session tab is already closed."
+    },
+    "workerOpen": {
+      "neverStarted": "This worker failed before a session started.",
+      "offline": "Reconnect its desktop to open this worker."
     }
   }
 }

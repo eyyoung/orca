@@ -8513,5 +8513,29 @@
     "stopping": "Agent が停止してから、キュー内のメッセージを送信してください。",
     "unavailable": "会話の準備ができてから、キュー内のメッセージを送信してください。",
     "working": "Agent の処理が終わってから、キュー内のメッセージを送信してください。"
+  },
+  "activity": {
+    "actions": {
+      "closeTab": "タブを閉じる"
+    },
+    "swipe": {
+      "close": "閉じる"
+    },
+    "closeTab": {
+      "activeTitle": "このセッションを停止して閉じますか？",
+      "settledTitle": "このタブを閉じますか？",
+      "stopAndCloseConfirm": "停止して閉じる",
+      "closeConfirm": "タブを閉じる",
+      "activeMessage": "これにより「{{title}}」の実行中セッションが停止し、タブが閉じられます。この操作は取り消せません。",
+      "settledMessage": "これにより「{{title}}」のタブが閉じられます。この操作は取り消せません。",
+      "splitPaneNote": "この分割されたターミナルペインのみが閉じられます。",
+      "pinnedNote": "このタブは固定されています。固定を解除して閉じます。",
+      "pinnedRefused": "固定されたタブを閉じられませんでした。",
+      "alreadyClosed": "このセッションタブはすでに閉じられています。"
+    },
+    "workerOpen": {
+      "neverStarted": "このワーカーはセッション開始前に失敗しました。",
+      "offline": "このワーカーを開くにはデスクトップに再接続してください。"
+    }
   }
 }

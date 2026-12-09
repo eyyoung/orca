@@ -11,7 +11,7 @@ import { openMobileAgentMessageTerminal } from '../../session/tabs/mobile-agent-
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import { chatPaneKey } from '../../../../src/shared/agent-session/view/structured-agent-session-projection'
 
-async function locateBotItemWorker(
+export async function locateBotItemWorker(
   client: RpcClient,
   dispatchId: string,
   current: () => boolean

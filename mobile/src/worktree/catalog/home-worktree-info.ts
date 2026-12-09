@@ -49,6 +49,14 @@ export type HomeAgentEntry = Readonly<{
   workspaceLineage?: WorkspaceLineageEdge | null
   parentWorktreeId?: string | null
   crossStoreParent?: CrossStoreWorkspaceLineage
+  /** Orchestration dispatch id, when matched or synthesized from `bots.chatTree`. */
+  dispatchId?: string
+  /** Bot attribution when this row is a worker spawned by or merged for a bot. */
+  workerBot?: HomeAgentBot
+  /** Synthesized from `bots.chatTree` (e.g. auto-released PTY / structured worker absent from `worktree.ps`). */
+  synthetic?: true
+  /** Worker failed before an agent session or terminal started. */
+  neverStarted?: true
 }>
 
 export type HomeAgentBot = Readonly<{

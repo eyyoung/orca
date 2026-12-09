@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import type { MobileRelayHost } from '../../../src/shared/remote-runtime/relay/mobile-relay-hosts-contract'
+import { DEFAULT_BOT_SIDEBAR_VIEW } from '../../../src/shared/bots/bot-sidebar-view'
 import type { RuntimeWorktreeAgentRow } from '../../../src/shared/worktree/catalog/runtime-worktree-contracts'
 import type { HostWorktreeInfo } from '../worktree/catalog/home-worktree-info'
 import type { Worktree } from '../worktree/workspace-list/workspace-list-types'
 import { hostAgents } from '../agents/agent-list-rows'
+import { buildActivityBotIndex } from '../activity/activity-bot-index'
+import { buildHostCommandRows } from '../activity/activity-row-builder'
+import { phoneBotSchema } from '../bots/host-bots-operations'
 import {
   homeRelayedHosts,
   listRelayedHostsByDesktop,
   pickHomeRelayedHosts,
   withRelayedHostAgents,
+  withRelayedHostBotAttribution,
   type HomeRelayedDesktopRead
 } from './home-wsl-host-agents'
 
@@ -168,5 +173,104 @@ describe('Home relayed host agents', () => {
       ['desk:runtime:wsl:pane-1', 'Ubuntu'],
       ['desk:runtime:linux-dev:pane-1', 'Linux-Dev']
     ])
+  })
+
+  it('attaches relayed sub-host Bot avatars and lineage from useHomeBots botIndex via withRelayedHostBotAttribution', () => {
+    const relayedBot = phoneBotSchema.parse({
+      id: 'relayed-bot-1',
+      name: 'RelayedAtlas',
+      folder: 'relayedatlas',
+      avatar: 'mascot:R1',
+      avatarColor: '#16a34a',
+      avatarOutfit: 'explorer',
+      paused: false,
+      folderWorkspaceId: 'fw-relayed',
+      chatSessionId: 'relayed-home-chat',
+      agent: 'claude',
+      launch: {},
+      notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true },
+      members: [],
+      slack: null,
+      linear: null,
+      github: null,
+      google: false,
+      lookAround: null,
+      tidyUp: null,
+      itemsStale: null,
+      cancelledWaits: [],
+      offerAnswers: {},
+      acceptedOffers: {},
+      shareViewer: null,
+      sharedFrom: null
+    })
+
+    const botIndex = buildActivityBotIndex([
+      {
+        key: 'desk\nruntime:linux-dev',
+        pairedHostId: 'desk',
+        executionHost: 'runtime:linux-dev',
+        installationId: 'install-linux',
+        mode: 'live',
+        readAt: 100,
+        answer: {
+          kind: 'bots',
+          enabled: true,
+          bots: [relayedBot],
+          hideBotCreated: false,
+          view: DEFAULT_BOT_SIDEBAR_VIEW,
+          takesCreate: false,
+          takesTemplates: false,
+          waits: {},
+          needsYou: {}
+        }
+      }
+    ])
+
+    const baseInfo = withRelayedHostAgents(
+      { desk: desktop([]) },
+      [
+        {
+          desktopHostId: 'desk',
+          host: sshLinuxHost,
+          supportsDeltas: true,
+          supportsRowChanges: true
+        }
+      ],
+      [[row('runtime:linux-dev', 'folder:fw-relayed')]]
+    )
+
+    const attributed = withRelayedHostBotAttribution(baseInfo, botIndex)
+    const built = buildHostCommandRows(
+      {
+        hosts: [
+          {
+            id: 'desk',
+            name: 'Desk',
+            endpoint: 'https://example.invalid',
+            deviceToken: 'tok',
+            publicKeyB64: 'pub',
+            lastConnected: 100
+          }
+        ],
+        hostStates: { desk: 'connected' },
+        worktreeInfo: attributed,
+        now: 10,
+        marks: {},
+        statusByRowKey: new Map(),
+        lastMessageCache: new Map(),
+        botIndex
+      },
+      'desk'
+    )
+    const relayedRow = built.roots.find((item) => item.key === 'desk:runtime:linux-dev:pane-1')
+    expect(relayedRow?.bot).toEqual({
+      id: 'relayed-bot-1',
+      name: 'RelayedAtlas',
+      avatar: 'mascot:R1',
+      avatarColor: '#16a34a',
+      avatarOutfit: 'explorer'
+    })
+    expect(relayedRow?.botRole).toBe('home')
+    expect(relayedRow?.canCloseTab).toBe(false)
   })
 })

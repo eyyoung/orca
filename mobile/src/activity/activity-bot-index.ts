@@ -1,10 +1,12 @@
 import type { Bot } from '../../../src/shared/bot-types'
+import { chatPaneKey } from '../../../src/shared/agent-session/view/chat-pane-address'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../src/shared/execution-host/execution-host'
 import { botHomeWorktreeId, hostBotsKey } from '../bots/host-bots-read'
 import type { HomeComputerEntry } from '../home/bots/home-computer-record'
+import type { HomeAgentBot } from '../worktree/catalog/home-worktree-info'
 
 export type ActivityBotRole = 'home' | 'worker'
 
@@ -24,6 +26,10 @@ export type ActivityComputerBots = Readonly<{
   installationId?: string
   enabled: boolean
   byHomeWorktreeId: ReadonlyMap<string, ActivityRowBot>
+  homeAgentsByWorktreeId: ReadonlyMap<string, HomeAgentBot>
+  byHomeChatPaneKey: ReadonlyMap<string, ActivityRowBot>
+  homeChatPaneKeys: ReadonlySet<string>
+  homeChatSessionIds: ReadonlySet<string>
   byNameExact: ReadonlyMap<string, ActivityRowBot>
   byNameLower: ReadonlyMap<string, ActivityRowBot>
 }>
@@ -50,6 +56,18 @@ export function toActivityRowBot(
   }
 }
 
+export function toHomeAgentBot(
+  bot: Pick<Bot, 'name' | 'avatar' | 'avatarColor' | 'avatarOutfit'> & { id: string }
+): HomeAgentBot {
+  return {
+    id: bot.id,
+    name: bot.name,
+    avatar: bot.avatar,
+    ...(bot.avatarColor != null ? { avatarColor: bot.avatarColor } : {}),
+    ...(bot.avatarOutfit != null ? { avatarOutfit: bot.avatarOutfit } : {})
+  }
+}
+
 /** Builds a read-only multi-host bot index from `useHomeBots()` computers (direct + relayed + kept cache). */
 export function buildActivityBotIndex(computers: readonly HomeComputerEntry[]): ActivityBotIndex {
   if (computers.length === 0) {
@@ -63,13 +81,25 @@ export function buildActivityBotIndex(computers: readonly HomeComputerEntry[]): 
       continue
     }
     const byHomeWorktreeId = new Map<string, ActivityRowBot>()
+    const homeAgentsByWorktreeId = new Map<string, HomeAgentBot>()
+    const byHomeChatPaneKey = new Map<string, ActivityRowBot>()
+    const homeChatPaneKeys = new Set<string>()
+    const homeChatSessionIds = new Set<string>()
     const byNameExact = new Map<string, ActivityRowBot>()
     const byNameLower = new Map<string, ActivityRowBot>()
 
     if (computer.answer.enabled) {
       for (const phoneBot of computer.answer.bots) {
         const rowBot = toActivityRowBot(phoneBot)
-        byHomeWorktreeId.set(botHomeWorktreeId(phoneBot), rowBot)
+        const homeWorktreeId = botHomeWorktreeId(phoneBot)
+        byHomeWorktreeId.set(homeWorktreeId, rowBot)
+        homeAgentsByWorktreeId.set(homeWorktreeId, toHomeAgentBot(phoneBot))
+        if (phoneBot.chatSessionId) {
+          const paneKey = chatPaneKey(phoneBot.chatSessionId)
+          homeChatSessionIds.add(phoneBot.chatSessionId)
+          homeChatPaneKeys.add(paneKey)
+          byHomeChatPaneKey.set(paneKey, rowBot)
+        }
         const trimmed = phoneBot.name.trim()
         if (trimmed) {
           if (!byNameExact.has(trimmed)) {
@@ -90,6 +120,10 @@ export function buildActivityBotIndex(computers: readonly HomeComputerEntry[]): 
       ...(computer.installationId ? { installationId: computer.installationId } : {}),
       enabled: computer.answer.enabled,
       byHomeWorktreeId,
+      homeAgentsByWorktreeId,
+      byHomeChatPaneKey,
+      homeChatPaneKeys,
+      homeChatSessionIds,
       byNameExact,
       byNameLower
     }

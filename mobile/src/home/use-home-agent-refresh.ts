@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { notifyManager, type QueryClient } from '@tanstack/react-query'
 import type { ExecutionHostId } from '../../../src/shared/execution-host/execution-host'
+import { HOME_BOT_CHAT_TREES_FAMILY } from '../activity/use-home-bot-chat-trees'
 import { homeWorktreeCountsKey } from '../host-screen/catalog/host-list-queries'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import type { HomeRelayedHostPick } from './home-wsl-host-agents'
@@ -72,9 +73,26 @@ export function useHomeAgentRefresh(
       ...allClientsRef.current.map((entry) => refetchHostAgents(entry.hostId, undefined, false)),
       ...relayedPicksRef.current.map((pick) =>
         refetchHostAgents(pick.desktopHostId, pick.host.hostId, false)
+      ),
+      ...allClientsRef.current.map((entry) =>
+        queryClient
+          .refetchQueries(
+            {
+              predicate: (query) => {
+                const key = query.queryKey
+                return (
+                  key[0] === 'orca' &&
+                  key[1] === entry.hostId &&
+                  key[2] === HOME_BOT_CHAT_TREES_FAMILY
+                )
+              }
+            },
+            { cancelRefetch: false, throwOnError: false }
+          )
+          .catch(() => undefined)
       )
     ])
-  }, [refetchHostAgents])
+  }, [queryClient, refetchHostAgents])
 
   return { refetchHostAgents, refreshAgents }
 }

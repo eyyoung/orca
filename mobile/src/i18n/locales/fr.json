@@ -8740,5 +8740,29 @@
     "stopping": "Attendez que l’agent soit arrêté avant d’envoyer les messages en attente.",
     "unavailable": "Attendez que la conversation soit prête avant d’envoyer les messages en attente.",
     "working": "Attendez que l’agent ait terminé avant d’envoyer les messages en attente."
+  },
+  "activity": {
+    "actions": {
+      "closeTab": "Fermer l’onglet"
+    },
+    "swipe": {
+      "close": "Fermer"
+    },
+    "closeTab": {
+      "activeTitle": "Arrêter et fermer cette session ?",
+      "settledTitle": "Fermer cet onglet ?",
+      "stopAndCloseConfirm": "Arrêter et fermer",
+      "closeConfirm": "Fermer l’onglet",
+      "activeMessage": "Cela arrêtera la session en cours pour « {{title}} » et fermera son onglet. Cette action est irréversible.",
+      "settledMessage": "Cela fermera l’onglet de « {{title}} ». Cette action est irréversible.",
+      "splitPaneNote": "Seul ce volet de terminal scindé sera fermé.",
+      "pinnedNote": "Cet onglet est épinglé et sera détaché puis fermé.",
+      "pinnedRefused": "Impossible de fermer un onglet épinglé.",
+      "alreadyClosed": "Cet onglet de session est déjà fermé."
+    },
+    "workerOpen": {
+      "neverStarted": "Ce worker a échoué avant le démarrage d’une session.",
+      "offline": "Reconnectez son ordinateur pour ouvrir ce worker."
+    }
   }
 }

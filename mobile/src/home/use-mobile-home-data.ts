@@ -7,12 +7,15 @@ import {
   type QueryObserverResult
 } from '@tanstack/react-query'
 import { warmUpWebShell } from '../../modules/orca-mobile-web-shell/src/index'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../src/shared/execution-host/execution-host'
 import { buildActivityBotIndex } from '../activity/activity-bot-resolution'
 import {
   computeActivityBadgeRollup,
   type ActivityCommandInput
 } from '../activity/activity-command-model'
 import { useActivityMarks } from '../activity/mobile-activity-marks-store'
+import { useHomeBotChatTrees } from '../activity/use-home-bot-chat-trees'
+import { usePendingClosedActivityKeys } from '../activity/use-pending-closed-activity-keys'
 import { useHomeStructuredStatusOverlay } from '../activity/use-home-structured-status-overlay'
 import { useHostAcknowledgedReads } from '../activity/use-host-acknowledged-reads'
 import { useAgentActivityWrites } from '../agents/use-agent-activity-writes'
@@ -36,6 +39,7 @@ import { homeStatsQuery } from '../stats/home-stats-summary-read'
 import { totalHomeStats, type HomeStatsRow } from '../stats/home-stats-total'
 import { useHomeBots } from './bots/use-home-bots'
 import { projectHomeHostConnections } from './home-host-connection-projection'
+import { withRelayedHostBotAttribution } from './home-wsl-host-agents'
 import { useHomeAgentRefresh } from './use-home-agent-refresh'
 import { useHomeStoredCountsRestore } from './use-home-stored-counts-restore'
 import { useHomeUnreachableHosts } from './use-home-unreachable-hosts'
@@ -169,21 +173,6 @@ export function useMobileHomeData() {
 
   const activityMarks = useActivityMarks()
   useHostAcknowledgedReads(allClients, hostStates, hostLastConnected, homeFocused)
-  const structuredOverlay = useHomeStructuredStatusOverlay({
-    clients: allClients,
-    hostStates,
-    relayedPicks,
-    worktreeInfo,
-    homeFocused
-  })
-  const { refetchHostAgents, refreshAgents } = useHomeAgentRefresh(
-    queryClient,
-    allClients,
-    relayedPicks
-  )
-  const agentActivity = useAgentActivityWrites(allClients, refetchHostAgents)
-  const { pendingActivity } = agentActivity
-
   const connectedHosts = useMemo(
     () => sortedHosts.filter((host) => hostStates[host.id] === 'connected'),
     [sortedHosts, hostStates]
@@ -207,27 +196,74 @@ export function useMobileHomeData() {
     subscribed: homeFocused
   })
   const activityBotIndex = useMemo(() => buildActivityBotIndex(bots.computers), [bots.computers])
+  const attributedWorktreeInfo = useMemo(
+    () => withRelayedHostBotAttribution(worktreeInfo, activityBotIndex),
+    [worktreeInfo, activityBotIndex]
+  )
+  const botChatTrees = useHomeBotChatTrees({
+    homeHosts,
+    computers: bots.computers,
+    homeFocused
+  })
+  const relayedLabels = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const pick of relayedPicks) {
+      map.set(`${pick.desktopHostId}\n${pick.host.hostId}`, pick.host.label)
+    }
+    for (const computer of bots.computers) {
+      const label = bots.labels.get(computer.key)
+      if (computer.executionHost !== LOCAL_EXECUTION_HOST_ID && label) {
+        map.set(`${computer.pairedHostId}\n${computer.executionHost}`, label)
+      }
+    }
+    return map
+  }, [relayedPicks, bots.computers, bots.labels])
+
+  const structuredOverlay = useHomeStructuredStatusOverlay({
+    clients: allClients,
+    hostStates,
+    relayedPicks,
+    worktreeInfo: attributedWorktreeInfo,
+    homeFocused,
+    botIndex: activityBotIndex
+  })
+  const { refetchHostAgents, refreshAgents } = useHomeAgentRefresh(
+    queryClient,
+    allClients,
+    relayedPicks
+  )
+  const agentActivity = useAgentActivityWrites(allClients, refetchHostAgents)
+  const { pendingActivity } = agentActivity
+  const { pendingClosedKeys, addPendingClosedKey, removePendingClosedKey } =
+    usePendingClosedActivityKeys(attributedWorktreeInfo)
+
   const activityCommandInput = useMemo<ActivityCommandInput>(
     () => ({
       hosts: sortedHosts,
       hostStates,
-      worktreeInfo,
+      worktreeInfo: attributedWorktreeInfo,
       now,
       pendingActivity,
       marks: activityMarks,
       statusByRowKey: structuredOverlay.statusByRowKey,
       lastMessageCache: structuredOverlay.lastMessageCache,
-      botIndex: activityBotIndex
+      botIndex: activityBotIndex,
+      botChatTrees,
+      pendingClosedKeys,
+      relayedLabels
     }),
     [
       sortedHosts,
       hostStates,
-      worktreeInfo,
+      attributedWorktreeInfo,
       now,
       pendingActivity,
       activityMarks,
       structuredOverlay,
-      activityBotIndex
+      activityBotIndex,
+      botChatTrees,
+      pendingClosedKeys,
+      relayedLabels
     ]
   )
   const activityBadges = useMemo(
@@ -243,8 +279,10 @@ export function useMobileHomeData() {
   return {
     ...connections,
     accountsByHost,
+    activityBotIndex,
     activityCommandInput,
     activityNeedsYouCount: activityBadges.totalNeedsYou,
+    addPendingClosedKey,
     applyAgentActivity: agentActivity.apply,
     clearLocalWithUndo: agentActivity.clearLocalWithUndo,
     restoreClearedLocal: agentActivity.restoreClearedLocal,
@@ -257,15 +295,17 @@ export function useMobileHomeData() {
     hostConnections,
     needsYouByHost: activityBadges.needsYouByHost,
     needsYouByRelayedHost: activityBadges.needsYouByRelayedHost,
+    refetchHostAgents,
     refreshAgents,
     relayedHostsByDesktop,
     relayedPicks,
+    removePendingClosedKey,
     router,
     setHostCatalog,
     sortedHostCatalog,
     sortedHosts,
     stats,
     unreachableHosts,
-    worktreeInfo
+    worktreeInfo: attributedWorktreeInfo
   }
 }

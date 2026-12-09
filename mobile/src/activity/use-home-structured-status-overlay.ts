@@ -13,6 +13,7 @@ import type { ConnectionState } from '../transport/connection/connection-state'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import type { HostWorktreeInfo } from '../worktree/catalog/home-worktree-info'
 import { scopeRpcClientToExecutionHost } from '../worktree/execution-hosts/execution-host-scoped-rpc-client'
+import { lookupActivityComputerBots, type ActivityBotIndex } from './activity-bot-index'
 import { denoiseAssistantMessage } from './activity-row-presentation'
 
 const MAX_MESSAGE_CACHE = 500
@@ -61,7 +62,9 @@ export function relayedHostHasStructuredSession(
   return info.agents.some(
     (entry) =>
       entry.executionHost?.id === executionHostId &&
-      chatPaneKeySessionId(entry.agent.paneKey) !== null
+      (chatPaneKeySessionId(entry.agent.paneKey) !== null ||
+        entry.agent.structuredHostOwned === true ||
+        entry.agent.address?.startsWith('orca_session_id:') === true)
   )
 }
 
@@ -152,9 +155,10 @@ export function useHomeStructuredStatusOverlay(args: {
   hostStates: Readonly<Record<string, ConnectionState>>
   relayedPicks: readonly HomeRelayedHostPick[]
   worktreeInfo: Readonly<Record<string, HostWorktreeInfo>>
+  botIndex?: ActivityBotIndex
   homeFocused: boolean
 }): HomeStructuredStatusOverlay {
-  const { clients, hostStates, relayedPicks, worktreeInfo, homeFocused } = args
+  const { clients, hostStates, relayedPicks, worktreeInfo, botIndex, homeFocused } = args
 
   const targets = useMemo((): StructuredStatusOverlayTarget[] => {
     if (!homeFocused) {
@@ -173,7 +177,18 @@ export function useHomeStructuredStatusOverlay(args: {
       if (!desktopClient) {
         continue
       }
-      if (!relayedHostHasStructuredSession(worktreeInfo[pick.desktopHostId], pick.host.hostId)) {
+      const computer = lookupActivityComputerBots(
+        botIndex,
+        pick.desktopHostId,
+        pick.host.hostId,
+        pick.host.installationId
+      )
+      const hasNonWslBots =
+        !pick.host.wsl && computer?.enabled === true && computer.homeAgentsByWorktreeId.size > 0
+      if (
+        !relayedHostHasStructuredSession(worktreeInfo[pick.desktopHostId], pick.host.hostId) &&
+        !hasNonWslBots
+      ) {
         continue
       }
       list.push({
@@ -183,7 +198,7 @@ export function useHomeStructuredStatusOverlay(args: {
       })
     }
     return list
-  }, [clients, hostStates, relayedPicks, worktreeInfo, homeFocused])
+  }, [clients, hostStates, relayedPicks, worktreeInfo, botIndex, homeFocused])
 
   const targetSignature = targets
     .map((target) => `${target.hostId}\0${target.executionHostId ?? ''}`)

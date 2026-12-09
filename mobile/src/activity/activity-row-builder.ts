@@ -1,6 +1,5 @@
 import type { AgentSessionStatusSummary } from '../../../src/shared/agent-session/agent-session-wire'
-import { formatAgentTypeLabel } from '../../../src/shared/agent-status/presentation/agent-type-label'
-import type { ExecutionHostId } from '../../../src/shared/execution-host/execution-host'
+import { chatPaneKey } from '../../../src/shared/agent-session/view/chat-pane-address'
 import { agentListTitle } from '../agents/agent-list-row-text'
 import {
   agentListRowKey,
@@ -25,25 +24,24 @@ import {
   type ActivityRowBot
 } from './activity-bot-resolution'
 import {
+  extractAgentSessionId,
+  filterVisibleActivityEntries,
+  mergeBotChatTreeWorkersForHost,
+  type HomeBotChatTreeEntry
+} from './activity-bot-workers'
+import { canCloseActivityRowTab } from './activity-tab-close-policy'
+import {
   isRowClearedLocally,
   isSettledClearableState,
   resolveHybridUnread,
   type MobileActivityMarksSnapshot
 } from './activity-marks-rules'
 import type { ActivityPartition } from './activity-rank-lock'
-import {
-  denoiseAssistantMessage,
-  type ActivityInterventionReason
-} from './activity-row-presentation'
+import type { ActivityInterventionReason } from './activity-row-presentation'
 import {
   classifyActivityPartition,
   deriveOverlayStateAndReason
 } from './activity-state-classification'
-
-export type ActivityHostFilter =
-  | null
-  | Readonly<{ kind: 'desktop'; hostId: string }>
-  | Readonly<{ kind: 'relayed'; hostId: string; executionHostId: ExecutionHostId }>
 
 export type ActivityCommandInput = Readonly<{
   hosts: readonly HostProfile[]
@@ -55,6 +53,9 @@ export type ActivityCommandInput = Readonly<{
   statusByRowKey: ReadonlyMap<string, AgentSessionStatusSummary>
   lastMessageCache: ReadonlyMap<string, string>
   botIndex?: ActivityBotIndex
+  botChatTrees?: readonly HomeBotChatTreeEntry[]
+  pendingClosedKeys?: ReadonlySet<string>
+  relayedLabels?: ReadonlyMap<string, string>
 }>
 
 export type ActivityCommandRow = Readonly<
@@ -67,6 +68,10 @@ export type ActivityCommandRow = Readonly<
     cachedLastMessage?: string
     bot?: ActivityRowBot
     botRole?: ActivityBotRole
+    dispatchId?: string
+    synthetic?: true
+    neverStarted?: true
+    canCloseTab: boolean
     naturalPartition: ActivityPartition
     naturalSubRank: number
     workers: readonly ActivityCommandRow[]
@@ -86,14 +91,34 @@ export function buildHostCommandRows(
   const connected = input.hostStates[hostId] === 'connected'
   const liveAgents = connected && !info?.catalogUnavailable ? info?.agents : undefined
   const live = liveAgents !== undefined
-  const entries = (liveAgents ?? info?.lastSeenAgents ?? info?.agents ?? []).filter(
-    (entry) => entry.agent.activity?.listed !== false
-  )
+  const rawEntries = liveAgents ?? info?.lastSeenAgents ?? info?.agents ?? []
+  const botContext =
+    sharedBotContext ?? createActivityBotResolutionContext(input.worktreeInfo, input.botIndex)
+  const mergedEntries = input.botChatTrees?.length
+    ? mergeBotChatTreeWorkersForHost({
+        hostId,
+        entries: rawEntries,
+        chatTrees: input.botChatTrees,
+        worktreeInfo: input.worktreeInfo,
+        hosts: input.hosts,
+        botIndex: input.botIndex,
+        now: input.now,
+        pendingClosedKeys: input.pendingClosedKeys,
+        relayedLabels: input.relayedLabels
+      })
+    : rawEntries
+  const entries = filterVisibleActivityEntries({
+    hostId,
+    entries: mergedEntries,
+    worktreeInfo: input.worktreeInfo,
+    statusByRowKey: input.statusByRowKey,
+    pendingClosedKeys: input.pendingClosedKeys,
+    botIndex: input.botIndex,
+    botContext
+  })
   const entryByKey = new Map(
     entries.map((entry) => [rowKeyOf(hostId, entry.executionHost?.id, entry.agent.paneKey), entry])
   )
-  const botContext =
-    sharedBotContext ?? createActivityBotResolutionContext(input.worktreeInfo, input.botIndex)
 
   const toRow = (
     node: AgentRowNode,
@@ -109,7 +134,12 @@ export function buildHostCommandRows(
     const { agent } = entry
     const verdict = listedAgentVerdict(agent)
     const liveVerdict = live && !server ? verdict : undefined
-    const overlay = live ? input.statusByRowKey.get(key) : undefined
+    const sessionId = extractAgentSessionId(agent)
+    const canonicalChatKey = sessionId ? rowKeyOf(hostId, server, chatPaneKey(sessionId)) : null
+    const overlay = live
+      ? (input.statusByRowKey.get(key) ??
+        (canonicalChatKey ? input.statusByRowKey.get(canonicalChatKey) : undefined))
+      : undefined
     const mark = input.marks[key]
     const pending = input.pendingActivity?.[key]
     const { dotState, reason, stopping } = deriveOverlayStateAndReason({
@@ -142,7 +172,9 @@ export function buildHostCommandRows(
       stale: !live,
       locallyCleared
     })
-    const cachedLastMessage = input.lastMessageCache.get(key)
+    const cachedLastMessage =
+      input.lastMessageCache.get(key) ??
+      (canonicalChatKey ? input.lastMessageCache.get(canonicalChatKey) : undefined)
     const resolvedBot = resolveActivityEntryBot(botContext, hostId, entry)
     const bot = resolvedBot?.bot ?? inheritedBot
     // Level 4: descendants of a bot row inherit its attribution as workers (both nested and surfaced).
@@ -152,6 +184,20 @@ export function buildHostCommandRows(
         : depth > 0 && inheritedBot
           ? 'worker'
           : (resolvedBot?.botRole ?? 'worker')
+    const canCloseTab = canCloseActivityRowTab(
+      {
+        hostId,
+        offline: !connected,
+        locallyCleared,
+        depth,
+        botRole,
+        dispatchId: entry.dispatchId,
+        synthetic: entry.synthetic,
+        neverStarted: entry.neverStarted,
+        entry
+      },
+      input.botIndex
+    )
     return {
       key,
       hostId,
@@ -171,6 +217,10 @@ export function buildHostCommandRows(
       ...(overlay ? { overlay } : {}),
       ...(cachedLastMessage ? { cachedLastMessage } : {}),
       ...(bot && botRole ? { bot, botRole } : {}),
+      ...(entry.dispatchId ? { dispatchId: entry.dispatchId } : {}),
+      ...(entry.synthetic ? { synthetic: true } : {}),
+      ...(entry.neverStarted ? { neverStarted: true } : {}),
+      canCloseTab,
       naturalPartition,
       naturalSubRank,
       workers: node.children.flatMap((child) => descendants(child, depth + 1, server, bot))
@@ -213,81 +263,4 @@ export function buildHostCommandRows(
 
 export function flattenActivityRows(roots: readonly ActivityCommandRow[]): ActivityCommandRow[] {
   return roots.flatMap((row) => [row, ...row.workers])
-}
-
-export function matchesActivityHostFilter(
-  row: ActivityCommandRow,
-  filter: ActivityHostFilter
-): boolean {
-  if (!filter) {
-    return true
-  }
-  if (filter.kind === 'desktop') {
-    return row.hostId === filter.hostId && row.entry.executionHost === undefined
-  }
-  return row.hostId === filter.hostId && row.entry.executionHost?.id === filter.executionHostId
-}
-
-export function activityRowMatchesQuery(
-  row: ActivityCommandRow,
-  query: string,
-  hostNameById: ReadonlyMap<string, string>
-): boolean {
-  const { entry, overlay, cachedLastMessage } = row
-  const { agent } = entry
-  const fields: (string | null | undefined)[] = [
-    row.title,
-    row.bot?.name,
-    denoiseAssistantMessage(
-      overlay?.lastAssistantMessage ?? agent.lastAssistantMessage,
-      agent.prompt
-    ),
-    cachedLastMessage,
-    overlay?.toolName ?? agent.toolName,
-    overlay?.toolInput ?? agent.toolInput,
-    overlay?.awaitsApproval?.tool,
-    overlay?.awaitsApproval?.input,
-    overlay?.awaitsBlockingQuestion?.text,
-    overlay?.awaitsQuestion?.text,
-    entry.repo,
-    entry.branch,
-    entry.workspaceName,
-    entry.executionHost?.label,
-    hostNameById.get(row.hostId),
-    formatAgentTypeLabel(agent.agentType),
-    agent.prompt
-  ]
-  return fields.some((field) => field?.toLowerCase().includes(query))
-}
-
-export type ActivityBadgeRollup = Readonly<{
-  totalNeedsYou: number
-  needsYouByHost: Readonly<Record<string, number>>
-  needsYouByRelayedHost: Readonly<Record<string, number>>
-}>
-
-export function computeActivityBadgeRollup(input: ActivityCommandInput): ActivityBadgeRollup {
-  let totalNeedsYou = 0
-  const needsYouByHost: Record<string, number> = {}
-  const needsYouByRelayedHost: Record<string, number> = {}
-  const botContext = createActivityBotResolutionContext(input.worktreeInfo, input.botIndex)
-  for (const host of input.hosts) {
-    const { roots, live } = buildHostCommandRows(input, host.id, botContext)
-    if (!live) {
-      continue
-    }
-    for (const row of flattenActivityRows(roots)) {
-      if (row.naturalPartition !== 'needs-you') {
-        continue
-      }
-      totalNeedsYou += 1
-      needsYouByHost[host.id] = (needsYouByHost[host.id] ?? 0) + 1
-      const execId = row.entry.executionHost?.id
-      if (execId) {
-        const key = `${host.id}:${execId}`
-        needsYouByRelayedHost[key] = (needsYouByRelayedHost[key] ?? 0) + 1
-      }
-    }
-  }
-  return { totalNeedsYou, needsYouByHost, needsYouByRelayedHost }
 }

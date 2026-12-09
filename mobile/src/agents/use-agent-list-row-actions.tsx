@@ -1,12 +1,17 @@
 import { ArrowUpRight, Copy, Eye, EyeOff, Folder, RotateCcw, X } from 'lucide-react-native'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert } from 'react-native'
+import type { ExecutionHostId } from '../../../src/shared/execution-host/execution-host'
+import type { ActivityBotIndex } from '../activity/activity-bot-index'
 import type { ActivityCommandRow } from '../activity/activity-command-model'
+import { openActivityRowSession } from '../activity/activity-worker-open'
+import { useActivityTabClose } from '../activity/use-activity-tab-close'
 import { ActionSheetModal, type ActionSheetAction } from '../components/sheets/ActionSheetModal'
 import { TransientToast, useTransientToast } from '../components/feedback/TransientToast'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useClipboardWriter } from '../platform/clipboard/clipboard'
 import { useOpenMobileSession } from '../session/use-open-mobile-session'
+import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import type { HostProfile } from '../host-catalog/host-profile'
 import type { AgentActivityChange } from './agent-list-rows'
 import type {
@@ -23,7 +28,24 @@ export type ActivityRowHandlers = Readonly<{
   onSetRead: (rows: readonly ActivityCommandRow[], read: boolean) => void
   onClear: (rows: readonly ActivityCommandRow[]) => void
   onRestore: (rows: readonly ActivityCommandRow[]) => void
+  onCloseTab: (row: ActivityCommandRow) => void
 }>
+
+export type AgentListRowActionsExtras = Readonly<{
+  clients?: readonly { hostId: string; client: RpcClient }[]
+  botIndex?: ActivityBotIndex
+  refetchHostAgents?: (
+    hostId: string,
+    executionHostId?: ExecutionHostId,
+    cancelRefetch?: boolean
+  ) => Promise<void>
+  onAddPendingClosedKey?: (rowKey: string) => void
+  onRemovePendingClosedKey?: (rowKey: string) => void
+}>
+
+const EMPTY_CLIENTS: readonly { hostId: string; client: RpcClient }[] = []
+const NOOP_REFETCH = async () => undefined
+const NOOP_PENDING = () => undefined
 
 type PendingClearCommit = {
   rows: readonly ActivityCommandRow[]
@@ -46,7 +68,8 @@ export function useAgentListRowActions(
   clearLocalWithUndo: (
     rows: readonly AgentActivityRowTarget[]
   ) => Record<string, number | undefined>,
-  restoreClearedLocal: (previousClearedAt: Readonly<Record<string, number | undefined>>) => void
+  restoreClearedLocal: (previousClearedAt: Readonly<Record<string, number | undefined>>) => void,
+  extras?: AgentListRowActionsExtras
 ) {
   const t = useMobileTranslation()
   const openMobileSession = useOpenMobileSession()
@@ -54,20 +77,45 @@ export function useAgentListRowActions(
   const { message, action, showToast, showActionToast } = useTransientToast()
   const [target, setTarget] = useState<ActivityCommandRow | null>(null)
   const pendingClearRef = useRef<PendingClearCommit | null>(null)
+  const openSeqRef = useRef(0)
+  const mountedRef = useRef(true)
+  const clients = extras?.clients ?? EMPTY_CLIENTS
+  const clientsRef = useRef(clients)
+  useEffect(() => {
+    clientsRef.current = clients
+  }, [clients])
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   const open = useCallback(
-    (row: ActivityCommandRow, withPane: boolean) =>
-      openMobileSession({
-        hostId: row.hostId,
-        worktreeId: row.entry.worktreeId,
-        name: row.entry.workspaceName,
-        ...(row.entry.executionHost ? { executionHost: row.entry.executionHost.id } : {}),
-        // Home's lists span desktops, so Back returns to them rather than to this desktop's list.
-        standalone: true,
-        ...(withPane ? { paneKey: row.entry.agent.paneKey } : {})
-      }),
-    [openMobileSession]
+    (row: ActivityCommandRow, withPane: boolean) => {
+      const seq = openSeqRef.current + 1
+      openSeqRef.current = seq
+      void openActivityRowSession({
+        row,
+        withPane,
+        clients: clientsRef.current,
+        openMobileSession,
+        showToast,
+        current: () => mountedRef.current && openSeqRef.current === seq
+      })
+    },
+    [openMobileSession, showToast]
   )
+
+  const { requestCloseTab, closeModal } = useActivityTabClose({
+    clients,
+    botIndex: extras?.botIndex,
+    refetchHostAgents: extras?.refetchHostAgents ?? NOOP_REFETCH,
+    onAddPendingClosedKey: extras?.onAddPendingClosedKey ?? NOOP_PENDING,
+    onRemovePendingClosedKey: extras?.onRemovePendingClosedKey ?? NOOP_PENDING,
+    showToast
+  })
 
   const reportFailures = useCallback(
     (failures: readonly AgentActivityFailure[]) => {
@@ -195,9 +243,10 @@ export function useAgentListRowActions(
       onLongPress: setTarget,
       onSetRead: handleSetRead,
       onClear: handleClear,
-      onRestore: handleRestore
+      onRestore: handleRestore,
+      onCloseTab: requestCloseTab
     }),
-    [applyActivity, handleClear, handleRestore, handleSetRead, open]
+    [applyActivity, handleClear, handleRestore, handleSetRead, open, requestCloseTab]
   )
 
   const title = target?.title
@@ -218,7 +267,7 @@ export function useAgentListRowActions(
       id: 'workspace',
       label: t('agents.actions.goToWorkspace', 'Go to workspace'),
       icon: Folder,
-      disabled: row.offline,
+      disabled: row.offline || row.neverStarted === true || !row.entry.worktreeId,
       hint: offlineHint,
       closeBeforePress: true,
       onPress: () => open(row, false)
@@ -265,7 +314,19 @@ export function useAgentListRowActions(
               onPress: () => handlers.onClear([row])
             }
           ]
-        : [])
+        : []),
+    ...(row.canCloseTab
+      ? [
+          {
+            id: 'close-tab',
+            label: t('activity.actions.closeTab', 'Close tab'),
+            icon: X,
+            destructive: true,
+            closeBeforePress: true,
+            onPress: () => handlers.onCloseTab(row)
+          }
+        ]
+      : [])
   ]
   const sheet = (
     <>
@@ -276,6 +337,7 @@ export function useAgentListRowActions(
         actions={target ? actions(target) : []}
         onClose={() => setTarget(null)}
       />
+      {closeModal}
       <TransientToast message={message} action={action} bottomInset={toastBottomInset} />
     </>
   )

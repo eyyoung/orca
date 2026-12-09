@@ -82,7 +82,14 @@ export function MobileHomeScreen() {
     data.sortedHosts,
     data.applyAgentActivity,
     data.clearLocalWithUndo,
-    data.restoreClearedLocal
+    data.restoreClearedLocal,
+    {
+      clients: data.allClients,
+      botIndex: data.activityBotIndex,
+      refetchHostAgents: data.refetchHostAgents,
+      onAddPendingClosedKey: data.addPendingClosedKey,
+      onRemovePendingClosedKey: data.removePendingClosedKey
+    }
   )
 
   const selectTab = useCallback((next: HomeTabId) => {

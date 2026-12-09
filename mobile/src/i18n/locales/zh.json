@@ -8920,7 +8920,8 @@
   },
   "activity": {
     "actions": {
-      "restore": "恢复"
+      "restore": "恢复",
+      "closeTab": "关闭标签页"
     },
     "collapsed": {
       "idleCount": "{{count}} 个空闲会话",
@@ -8981,6 +8982,25 @@
       "clearedOne": "已从活动列表清理",
       "clearedMany": "已清理 {{count}} 条动态",
       "restored": "已恢复到活动列表"
+    },
+    "swipe": {
+      "close": "关闭"
+    },
+    "closeTab": {
+      "activeTitle": "停止并关闭此会话？",
+      "settledTitle": "关闭此标签页？",
+      "stopAndCloseConfirm": "停止并关闭",
+      "closeConfirm": "关闭标签页",
+      "activeMessage": "这将停止“{{title}}”当前运行中的会话并关闭其标签页，此操作不可撤回。",
+      "settledMessage": "这将关闭“{{title}}”的标签页，此操作不可撤回。",
+      "splitPaneNote": "仅关闭当前分屏窗格。",
+      "pinnedNote": "该标签页已固定，确认后将取消固定并关闭。",
+      "pinnedRefused": "无法关闭已固定的标签页。",
+      "alreadyClosed": "该会话标签页已关闭。"
+    },
+    "workerOpen": {
+      "neverStarted": "该 Worker 在会话启动前就已失败。",
+      "offline": "请重新连接对应桌面端以打开此 Worker。"
     }
   }
 }

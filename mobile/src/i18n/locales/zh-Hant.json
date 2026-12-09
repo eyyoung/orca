@@ -8527,5 +8527,29 @@
       "removedMany": "已移除 {{count}} 個隱藏字元（{{kinds}}）。隱藏字元可能夾帶你看不見的指示。",
       "listSeparator": "、"
     }
+  },
+  "activity": {
+    "actions": {
+      "closeTab": "關閉分頁"
+    },
+    "swipe": {
+      "close": "關閉"
+    },
+    "closeTab": {
+      "activeTitle": "停止並關閉此工作階段？",
+      "settledTitle": "關閉此分頁？",
+      "stopAndCloseConfirm": "停止並關閉",
+      "closeConfirm": "關閉分頁",
+      "activeMessage": "這將停止「{{title}}」目前執行中的工作階段並關閉其分頁，此操作無法復原。",
+      "settledMessage": "這將關閉「{{title}}」的分頁，此操作無法復原。",
+      "splitPaneNote": "僅關閉目前分割終端機窗格。",
+      "pinnedNote": "此分頁已釘選，確認後將取消釘選並關閉。",
+      "pinnedRefused": "無法關閉已釘選的分頁。",
+      "alreadyClosed": "此工作階段分頁已關閉。"
+    },
+    "workerOpen": {
+      "neverStarted": "此 Worker 在工作階段啟動前即已失敗。",
+      "offline": "請重新連線對應桌面端以開啟此 Worker。"
+    }
   }
 }

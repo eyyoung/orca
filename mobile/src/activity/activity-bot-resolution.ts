@@ -260,6 +260,9 @@ export function resolveActivityEntryBot(
   const localBotsDisabled = computer?.enabled === false
 
   if (!localBotsDisabled) {
+    if (entry.workerBot) {
+      return { bot: toActivityRowBot(entry.workerBot), botRole: 'worker' }
+    }
     const homeBot = computer?.byHomeWorktreeId.get(entry.worktreeId)
     if (homeBot) {
       return { bot: homeBot, botRole: 'home' }
@@ -283,6 +286,12 @@ export function resolveActivityEntryBot(
   const lineage = resolveFromLineage(context, hostId, executionHostId, installationId, entry)
   if (lineage.resolved) {
     return lineage.resolved
+  }
+  if (!localBotsDisabled && entry.agent.parentPaneKey) {
+    const parentHomeBot = computer?.byHomeChatPaneKey.get(entry.agent.parentPaneKey)
+    if (parentHomeBot) {
+      return { bot: parentHomeBot, botRole: 'worker' }
+    }
   }
   if (!localBotsDisabled && rawBotName) {
     return {

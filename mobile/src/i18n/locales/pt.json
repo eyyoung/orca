@@ -8743,5 +8743,29 @@
     "stopping": "Aguarde o agente parar para enviar as mensagens da fila.",
     "unavailable": "Aguarde a conversa ficar pronta para enviar as mensagens da fila.",
     "working": "Aguarde o agente terminar para enviar as mensagens da fila."
+  },
+  "activity": {
+    "actions": {
+      "closeTab": "Fechar aba"
+    },
+    "swipe": {
+      "close": "Fechar"
+    },
+    "closeTab": {
+      "activeTitle": "Parar e fechar esta sessão?",
+      "settledTitle": "Fechar esta aba?",
+      "stopAndCloseConfirm": "Parar e fechar",
+      "closeConfirm": "Fechar aba",
+      "activeMessage": "Isso irá parar a sessão em execução de “{{title}}” e fechar sua aba. Esta ação não pode ser desfeita.",
+      "settledMessage": "Isso fechará a aba de “{{title}}”. Esta ação não pode ser desfeita.",
+      "splitPaneNote": "Apenas este painel de terminal dividido será fechado.",
+      "pinnedNote": "Esta aba está fixada e será desafixada e fechada.",
+      "pinnedRefused": "Não foi possível fechar uma aba fixada.",
+      "alreadyClosed": "Esta aba de sessão já está fechada."
+    },
+    "workerOpen": {
+      "neverStarted": "Este worker falhou antes do início de uma sessão.",
+      "offline": "Reconecte o computador para abrir este worker."
+    }
   }
 }

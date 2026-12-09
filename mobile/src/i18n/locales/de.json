@@ -8551,5 +8551,29 @@
     "stopping": "Warte, bis der Agent gestoppt ist, bevor du die Warteschlange sendest.",
     "unavailable": "Warte, bis die Unterhaltung bereit ist, bevor du die Warteschlange sendest.",
     "working": "Warte, bis der Agent fertig ist, bevor du die Warteschlange sendest."
+  },
+  "activity": {
+    "actions": {
+      "closeTab": "Tab schließen"
+    },
+    "swipe": {
+      "close": "Schließen"
+    },
+    "closeTab": {
+      "activeTitle": "Diese Sitzung stoppen und schließen?",
+      "settledTitle": "Diesen Tab schließen?",
+      "stopAndCloseConfirm": "Stoppen & schließen",
+      "closeConfirm": "Tab schließen",
+      "activeMessage": "Dadurch wird die laufende Sitzung für „{{title}}“ gestoppt und ihr Tab geschlossen. Dies kann nicht rückgängig gemacht werden.",
+      "settledMessage": "Dadurch wird der Tab für „{{title}}“ geschlossen. Dies kann nicht rückgängig gemacht werden.",
+      "splitPaneNote": "Nur dieser geteilte Terminalbereich wird geschlossen.",
+      "pinnedNote": "Dieser Tab ist angeheftet und wird gelöst und geschlossen.",
+      "pinnedRefused": "Ein angehefteter Tab konnte nicht geschlossen werden.",
+      "alreadyClosed": "Dieser Sitzungs-Tab ist bereits geschlossen."
+    },
+    "workerOpen": {
+      "neverStarted": "Dieser Worker ist fehlgeschlagen, bevor eine Sitzung gestartet wurde.",
+      "offline": "Verbinde den Desktop erneut, um diesen Worker zu öffnen."
+    }
   }
 }
