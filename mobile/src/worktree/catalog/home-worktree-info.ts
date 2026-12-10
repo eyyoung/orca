@@ -51,6 +51,8 @@ export type HomeAgentEntry = Readonly<{
   crossStoreParent?: CrossStoreWorkspaceLineage
   /** Orchestration dispatch id, when matched or synthesized from `bots.chatTree`. */
   dispatchId?: string
+  /** Optional chat session id from `bots.chatTree` kept solely for multi-key dismissal. */
+  botChatSessionId?: string
   /** Bot attribution when this row is a worker spawned by or merged for a bot. */
   workerBot?: HomeAgentBot
   /** Synthesized from `bots.chatTree` (e.g. auto-released PTY / structured worker absent from `worktree.ps`). */

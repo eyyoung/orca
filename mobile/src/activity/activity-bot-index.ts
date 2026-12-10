@@ -27,6 +27,7 @@ export type ActivityComputerBots = Readonly<{
   enabled: boolean
   byHomeWorktreeId: ReadonlyMap<string, ActivityRowBot>
   homeAgentsByWorktreeId: ReadonlyMap<string, HomeAgentBot>
+  homeChatSessionIdByBotId: ReadonlyMap<string, string | null>
   byHomeChatPaneKey: ReadonlyMap<string, ActivityRowBot>
   homeChatPaneKeys: ReadonlySet<string>
   homeChatSessionIds: ReadonlySet<string>
@@ -82,11 +83,24 @@ export function buildActivityBotIndex(computers: readonly HomeComputerEntry[]): 
     }
     const byHomeWorktreeId = new Map<string, ActivityRowBot>()
     const homeAgentsByWorktreeId = new Map<string, HomeAgentBot>()
+    const homeChatSessionIdByBotId = new Map<string, string | null>()
     const byHomeChatPaneKey = new Map<string, ActivityRowBot>()
     const homeChatPaneKeys = new Set<string>()
     const homeChatSessionIds = new Set<string>()
     const byNameExact = new Map<string, ActivityRowBot>()
     const byNameLower = new Map<string, ActivityRowBot>()
+
+    const recordHomeSessionId = (sessionId: string | null | undefined, rowBot: ActivityRowBot) => {
+      if (!sessionId) {
+        return
+      }
+      const paneKey = chatPaneKey(sessionId)
+      homeChatSessionIds.add(sessionId)
+      homeChatPaneKeys.add(paneKey)
+      if (!byHomeChatPaneKey.has(paneKey)) {
+        byHomeChatPaneKey.set(paneKey, rowBot)
+      }
+    }
 
     if (computer.answer.enabled) {
       for (const phoneBot of computer.answer.bots) {
@@ -94,11 +108,11 @@ export function buildActivityBotIndex(computers: readonly HomeComputerEntry[]): 
         const homeWorktreeId = botHomeWorktreeId(phoneBot)
         byHomeWorktreeId.set(homeWorktreeId, rowBot)
         homeAgentsByWorktreeId.set(homeWorktreeId, toHomeAgentBot(phoneBot))
-        if (phoneBot.chatSessionId) {
-          const paneKey = chatPaneKey(phoneBot.chatSessionId)
-          homeChatSessionIds.add(phoneBot.chatSessionId)
-          homeChatPaneKeys.add(paneKey)
-          byHomeChatPaneKey.set(paneKey, rowBot)
+        homeChatSessionIdByBotId.set(phoneBot.id, phoneBot.chatSessionId ?? null)
+        recordHomeSessionId(phoneBot.chatSessionId, rowBot)
+        recordHomeSessionId(phoneBot.shareViewer?.ownerHomeSessionId, rowBot)
+        for (const teammate of phoneBot.shareViewer?.teammates ?? []) {
+          recordHomeSessionId(teammate.homeSessionId, rowBot)
         }
         const trimmed = phoneBot.name.trim()
         if (trimmed) {
@@ -121,6 +135,7 @@ export function buildActivityBotIndex(computers: readonly HomeComputerEntry[]): 
       enabled: computer.answer.enabled,
       byHomeWorktreeId,
       homeAgentsByWorktreeId,
+      homeChatSessionIdByBotId,
       byHomeChatPaneKey,
       homeChatPaneKeys,
       homeChatSessionIds,

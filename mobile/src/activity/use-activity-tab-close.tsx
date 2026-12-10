@@ -14,8 +14,13 @@ import {
   buildActivityCloseConfirmCopy,
   buildActivityCloseMissingConfirmCopy,
   canCloseActivityRowTab,
-  matchActivityRowTab,
-  parseActivitySessionTabsList
+  collectActivityRowDismissTargets,
+  inspectActivityRowTabMatch,
+  isBotActivityRow,
+  isProtectedActivityTab,
+  parseActivitySessionTabsList,
+  type ActivityDismissTarget,
+  type ActivitySessionTabInfo
 } from './activity-tab-close'
 import { dismissActivityRows } from './mobile-activity-dismissed-store'
 
@@ -31,6 +36,10 @@ type ConfirmTarget =
       dotState: ActivityCommandRow['dotState']
       isPinned: boolean
       isSplitTerminalPane: boolean
+      row: ActivityCommandRow
+      matchedTab: ActivitySessionTabInfo
+      dismissOnClose: boolean
+      dismissTargets: readonly ActivityDismissTarget[]
     }>
   | Readonly<{
       kind: 'remove-missing'
@@ -39,6 +48,7 @@ type ConfirmTarget =
       executionHostId?: ExecutionHostId
       title: string
       timeAt: number
+      dismissTargets: readonly ActivityDismissTarget[]
     }>
 
 export type UseActivityTabCloseArgs = Readonly<{
@@ -52,6 +62,7 @@ export type UseActivityTabCloseArgs = Readonly<{
   onAddPendingClosedKey: (rowKey: string) => void
   onRemovePendingClosedKey: (rowKey: string) => void
   onDismissMissingRow?: (entry: { key: string; at: number }) => void
+  onDismissEntries?: (entries: readonly ActivityDismissTarget[]) => void
   showToast: (message: string, durationMs?: number) => void
 }>
 
@@ -79,6 +90,7 @@ export function useActivityTabClose(args: UseActivityTabCloseArgs) {
     onAddPendingClosedKey,
     onRemovePendingClosedKey,
     onDismissMissingRow,
+    onDismissEntries,
     showToast
   } = args
   const t = useMobileTranslation()
@@ -114,6 +126,24 @@ export function useActivityTabClose(args: UseActivityTabCloseArgs) {
     []
   )
 
+  const persistDismissTargets = useCallback(
+    (targets: readonly ActivityDismissTarget[]) => {
+      if (targets.length === 0) {
+        return
+      }
+      if (onDismissEntries) {
+        onDismissEntries(targets)
+      } else if (onDismissMissingRow) {
+        for (const target of targets) {
+          onDismissMissingRow(target)
+        }
+      } else {
+        dismissActivityRows(targets)
+      }
+    },
+    [onDismissEntries, onDismissMissingRow]
+  )
+
   const requestCloseTab = useCallback(
     (row: ActivityCommandRow) => {
       if (!canCloseActivityRowTab(row, botIndexRef.current)) {
@@ -142,6 +172,9 @@ export function useActivityTabClose(args: UseActivityTabCloseArgs) {
           }
           if (!reply.ok) {
             if (reply.error.code === 'worktree_not_found') {
+              if (!canCloseActivityRowTab(row, botIndexRef.current)) {
+                return
+              }
               handledInConfirmRef.current = false
               setConfirmTarget({
                 kind: 'remove-missing',
@@ -149,7 +182,8 @@ export function useActivityTabClose(args: UseActivityTabCloseArgs) {
                 hostId: row.hostId,
                 ...(executionHostId ? { executionHostId } : {}),
                 title: row.title,
-                timeAt: row.timeAt
+                timeAt: row.timeAt,
+                dismissTargets: collectActivityRowDismissTargets(row)
               })
               return
             }
@@ -163,8 +197,14 @@ export function useActivityTabClose(args: UseActivityTabCloseArgs) {
             showToast(closeFailureMessage(undefined))
             return
           }
-          const matched = matchActivityRowTab(row, tabs)
-          if (!matched) {
+          if (!canCloseActivityRowTab(row, botIndexRef.current)) {
+            return
+          }
+          const inspection = inspectActivityRowTabMatch(row, tabs, botIndexRef.current)
+          if (inspection.kind === 'protected') {
+            return
+          }
+          if (inspection.kind === 'missing') {
             handledInConfirmRef.current = false
             setConfirmTarget({
               kind: 'remove-missing',
@@ -172,8 +212,12 @@ export function useActivityTabClose(args: UseActivityTabCloseArgs) {
               hostId: row.hostId,
               ...(executionHostId ? { executionHostId } : {}),
               title: row.title,
-              timeAt: row.timeAt
+              timeAt: row.timeAt,
+              dismissTargets: collectActivityRowDismissTargets(row)
             })
+            return
+          }
+          if (isProtectedActivityTab(row, inspection.tab, botIndexRef.current)) {
             return
           }
           handledInConfirmRef.current = false
@@ -183,11 +227,15 @@ export function useActivityTabClose(args: UseActivityTabCloseArgs) {
             hostId: row.hostId,
             ...(executionHostId ? { executionHostId } : {}),
             worktreeId: row.entry.worktreeId,
-            tabId: matched.tabId,
+            tabId: inspection.match.tabId,
             title: row.title,
             dotState: row.dotState,
-            isPinned: matched.isPinned,
-            isSplitTerminalPane: matched.isSplitTerminalPane
+            isPinned: inspection.match.isPinned,
+            isSplitTerminalPane: inspection.match.isSplitTerminalPane,
+            row,
+            matchedTab: inspection.tab,
+            dismissOnClose: isBotActivityRow(row, botIndexRef.current),
+            dismissTargets: collectActivityRowDismissTargets(row)
           })
         })
         .catch(() => {
@@ -215,15 +263,19 @@ export function useActivityTabClose(args: UseActivityTabCloseArgs) {
       handledInConfirmRef.current = true
       triggerMediumImpact()
       setConfirmTarget(null)
-      if (onDismissMissingRow) {
-        onDismissMissingRow({ key: locked.rowKey, at: locked.timeAt })
-      } else {
-        dismissActivityRows([{ key: locked.rowKey, at: locked.timeAt }])
-      }
+      persistDismissTargets(locked.dismissTargets)
       void refetchHostAgents(locked.hostId, locked.executionHostId)
       return
     }
     if (closingRef.current) {
+      return
+    }
+    if (
+      !canCloseActivityRowTab(locked.row, botIndexRef.current) ||
+      isProtectedActivityTab(locked.row, locked.matchedTab, botIndexRef.current)
+    ) {
+      handledInConfirmRef.current = false
+      setConfirmTarget(null)
       return
     }
     handledInConfirmRef.current = true
@@ -255,6 +307,9 @@ export function useActivityTabClose(args: UseActivityTabCloseArgs) {
           reply.ok && interpreted.accepted && interpreted.value.closed && !interpreted.value.refused
         if (succeeded) {
           onAddPendingClosedKey(locked.rowKey)
+          if (locked.dismissOnClose || isBotActivityRow(locked.row, botIndexRef.current)) {
+            persistDismissTargets(locked.dismissTargets)
+          }
           void refetchHostAgents(locked.hostId, locked.executionHostId)
           return
         }
@@ -284,8 +339,8 @@ export function useActivityTabClose(args: UseActivityTabCloseArgs) {
   }, [
     confirmTarget,
     onAddPendingClosedKey,
-    onDismissMissingRow,
     onRemovePendingClosedKey,
+    persistDismissTargets,
     refetchHostAgents,
     resolveHostClient,
     showToast

@@ -432,4 +432,112 @@ describe('Activity row builder A1 worktree survival, safety gates, and dismissed
     // Reusable chat with a newer turn past dismissedAt resurfaces naturally.
     expect(keys).toContain(chatPaneKey('chat-reused'))
   })
+
+  it('recomputes canCloseTab when selectRows flattens settled Bot Workers to depth 0 while keeping un-surfaced depth > 0 children blocked', () => {
+    const bot = makeBot()
+    const botIndex = buildActivityBotIndex([makeComputer([bot])])
+    const homePane = chatPaneKey(bot.chatSessionId!)
+
+    const entries: HomeAgentEntry[] = [
+      makeEntry(homePane, `folder:${bot.folderWorkspaceId}`, {
+        worktreeBot: bot.name,
+        worktreeBotHome: true,
+        agent: makeAgent(homePane, { state: 'done' })
+      }),
+      makeEntry(chatPaneKey('side-chat-1'), `folder:${bot.folderWorkspaceId}`, {
+        worktreeBot: bot.name,
+        worktreeBotHome: true,
+        agent: makeAgent(chatPaneKey('side-chat-1'), { state: 'done' })
+      }),
+      makeEntry('tab-worker-done:leaf-1', 'wt-worker-done', {
+        worktreeBot: bot.name,
+        agent: makeAgent('tab-worker-done:leaf-1', {
+          parentPaneKey: homePane,
+          state: 'done',
+          hasLivePty: true,
+          address: 'term-worker-done'
+        })
+      }),
+      makeEntry('tab-worker-busy:leaf-1', 'wt-worker-busy', {
+        worktreeBot: bot.name,
+        agent: makeAgent('tab-worker-busy:leaf-1', {
+          parentPaneKey: homePane,
+          state: 'working',
+          hasLivePty: true,
+          address: 'term-worker-busy'
+        })
+      }),
+      // Ordinary nested child under an ordinary root (not surfaced when showWorkers: true unless needs-you/cleared)
+      makeEntry('pane-ordinary-parent', 'wt-ord', {
+        agent: makeAgent('pane-ordinary-parent', { state: 'done' })
+      }),
+      makeEntry('pane-ordinary-nested-child', 'wt-ord-child', {
+        agent: makeAgent('pane-ordinary-nested-child', {
+          parentPaneKey: 'pane-ordinary-parent',
+          state: 'done'
+        })
+      })
+    ]
+
+    const info: HostWorktreeInfo = {
+      hostId: 'mac',
+      totalWorktrees: 5,
+      activeCount: 1,
+      agents: entries,
+      rows: [
+        makeWorktreeRow(`folder:${bot.folderWorkspaceId}`),
+        makeWorktreeRow('wt-worker-done'),
+        makeWorktreeRow('wt-worker-busy'),
+        makeWorktreeRow('wt-ord'),
+        makeWorktreeRow('wt-ord-child')
+      ]
+    }
+
+    // Before selectRows, buildHostCommandRows leaves nested workers at depth >= 1 with canCloseTab === false
+    const built = buildHostCommandRows(makeInput({ worktreeInfo: { mac: info }, botIndex }), 'mac')
+    const homeBuilt = built.roots.find((r) => r.entry.agent.paneKey === homePane)
+    expect(homeBuilt?.canCloseTab).toBe(false)
+    expect(
+      homeBuilt?.workers.find((w) => w.entry.agent.paneKey === 'tab-worker-done:leaf-1')
+        ?.canCloseTab
+    ).toBe(false)
+
+    // After selectRows (showWorkers: true), flattened settled Bot Worker gets depth 0 & canCloseTab: true,
+    // settled Bot non-Home gets canCloseTab: true, Bot Home & busy Bot Worker stay false, and un-surfaced child stays depth > 0 & false
+    const model = buildActivityCommandModel(makeInput({ worktreeInfo: { mac: info }, botIndex }), {
+      view: DEFAULT_AGENT_LIST_VIEW,
+      statusFilter: 'all',
+      hostFilter: null,
+      query: ''
+    })
+    const allTop = model.sections.flatMap((s) => s.data)
+    const byPane = new Map(allTop.map((r) => [r.entry.agent.paneKey, r]))
+
+    expect(byPane.get(homePane)?.canCloseTab).toBe(false)
+    expect(byPane.get(chatPaneKey('side-chat-1'))?.canCloseTab).toBe(true)
+    expect(byPane.get('tab-worker-done:leaf-1')?.depth).toBe(0)
+    expect(byPane.get('tab-worker-done:leaf-1')?.canCloseTab).toBe(true)
+    expect(byPane.get('tab-worker-busy:leaf-1')?.depth).toBe(0)
+    expect(byPane.get('tab-worker-busy:leaf-1')?.canCloseTab).toBe(false)
+
+    const ordParent = byPane.get('pane-ordinary-parent')
+    expect(ordParent?.canCloseTab).toBe(true)
+    expect(ordParent?.workers[0]?.entry.agent.paneKey).toBe('pane-ordinary-nested-child')
+    expect(ordParent?.workers[0]?.depth).toBe(1)
+    expect(ordParent?.workers[0]?.canCloseTab).toBe(false)
+
+    // Searching promotes the nested child to depth 0 and grants canCloseTab: true
+    const searchModel = buildActivityCommandModel(
+      makeInput({ worktreeInfo: { mac: info }, botIndex }),
+      {
+        view: DEFAULT_AGENT_LIST_VIEW,
+        statusFilter: 'all',
+        hostFilter: null,
+        query: 'pane-ordinary-nested-child'
+      }
+    )
+    const searchedChild = searchModel.sections.flatMap((s) => s.data)[0]
+    expect(searchedChild?.depth).toBe(0)
+    expect(searchedChild?.canCloseTab).toBe(true)
+  })
 })

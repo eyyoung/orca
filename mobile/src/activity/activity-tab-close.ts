@@ -1,147 +1,74 @@
 import { Eye, EyeOff, RotateCcw, Trash2, X } from 'lucide-react-native'
-import * as z from 'zod'
+import { chatPaneKey } from '../../../src/shared/agent-session/view/chat-pane-address'
 import type { SwipeRowAction } from '../components/list/SwipeRowActions'
 import type { Translate } from '../i18n/mobile-i18n'
 import type { MobilePalette } from '../theme/mobile-theme'
-import { extractSessionIdFromPaneKey } from './activity-bot-workers'
+import { activityWorkerRowKey, extractAgentSessionId } from './activity-bot-worker-visibility'
 import type { ActivityCommandRow } from './activity-row-builder'
+import { canSwipeRemoveActivityRow } from './activity-tab-close-policy'
 
 export {
   canCloseActivityRowTab,
+  canSwipeRemoveActivityRow,
+  isBotActivityRow,
+  isSettledClosableBotState,
+  type ActivitySwipeRemoveEligibilityRow,
   type ActivityTabCloseEligibilityRow
 } from './activity-tab-close-policy'
+export {
+  inspectActivityRowTabMatch,
+  isProtectedActivityTab,
+  matchActivityRowTab,
+  parseActivitySessionTabsList,
+  type ActivityRowTabMatchInspection,
+  type ActivitySessionTabInfo,
+  type MatchedActivityRowTab
+} from './activity-tab-matching'
 
-export type ActivitySessionTabInfo = Readonly<{
-  type: string
-  id: string
-  title?: string
-  isPinned?: boolean
-  parentTabId?: string
-  leafId?: string
-  terminal?: string | null
-  ptyId?: string | null
-  sessionId?: string
-  replacesSessionId?: string
-  agentStatusPaneKey?: string
+export type ActivityDismissTarget = Readonly<{
+  key: string
+  at: number
 }>
 
-export type MatchedActivityRowTab = Readonly<{
-  tabId: string
-  isPinned: boolean
-  isSplitTerminalPane: boolean
-}>
-
-const rawTabSchema = z.looseObject({
-  type: z.string(),
-  id: z.string().min(1),
-  title: z.string().optional(),
-  isPinned: z.boolean().optional(),
-  parentTabId: z.string().optional(),
-  leafId: z.string().optional(),
-  terminal: z.string().nullable().optional(),
-  ptyId: z.string().nullable().optional(),
-  sessionId: z.string().optional(),
-  replacesSessionId: z.string().optional(),
-  agentStatus: z.looseObject({ paneKey: z.string().optional() }).nullable().optional()
-})
-
-const tabsListResultSchema = z.looseObject({
-  tabs: z.array(rawTabSchema)
-})
-
-export function parseActivitySessionTabsList(raw: unknown): ActivitySessionTabInfo[] | null {
-  const parsed = tabsListResultSchema.safeParse(raw)
-  if (!parsed.success) {
-    return null
+export function collectActivityRowDismissTargets(
+  row: Pick<
+    ActivityCommandRow,
+    'key' | 'hostId' | 'timeAt' | 'dispatchId' | 'botChatSessionId' | 'entry'
+  >
+): ActivityDismissTarget[] {
+  const keys = new Set<string>([row.key])
+  const execHostId = row.entry.executionHost?.id
+  const dispatchId = row.dispatchId ?? row.entry.dispatchId
+  if (dispatchId) {
+    keys.add(activityWorkerRowKey(row.hostId, execHostId, `bot-worker:dispatch:${dispatchId}`))
   }
-  return parsed.data.tabs.map((tab) => ({
-    type: tab.type,
-    id: tab.id,
-    ...(tab.title !== undefined ? { title: tab.title } : {}),
-    ...(tab.isPinned !== undefined ? { isPinned: tab.isPinned } : {}),
-    ...(tab.parentTabId !== undefined ? { parentTabId: tab.parentTabId } : {}),
-    ...(tab.leafId !== undefined ? { leafId: tab.leafId } : {}),
-    ...(tab.terminal !== undefined ? { terminal: tab.terminal } : {}),
-    ...(tab.ptyId !== undefined ? { ptyId: tab.ptyId } : {}),
-    ...(tab.sessionId !== undefined ? { sessionId: tab.sessionId } : {}),
-    ...(tab.replacesSessionId !== undefined ? { replacesSessionId: tab.replacesSessionId } : {}),
-    ...(tab.agentStatus?.paneKey ? { agentStatusPaneKey: tab.agentStatus.paneKey } : {})
-  }))
-}
-
-function terminalTabPaneKey(tab: ActivitySessionTabInfo): string {
-  return tab.leafId ? `${tab.parentTabId ?? tab.id}:${tab.leafId}` : tab.id
-}
-
-function splitTerminalGroupKey(tab: ActivitySessionTabInfo): string {
-  return tab.parentTabId ?? tab.id
-}
-
-function resolveMatchedTab(
-  row: ActivityCommandRow,
-  tabs: readonly ActivitySessionTabInfo[]
-): ActivitySessionTabInfo | undefined {
-  const { paneKey, address, orcaSessionId } = row.entry.agent
-  const sessionId = orcaSessionId ?? extractSessionIdFromPaneKey(paneKey)
-
-  const exactPaneMatch = tabs.find(
-    (tab) =>
-      tab.id === paneKey ||
-      (tab.type === 'terminal' && terminalTabPaneKey(tab) === paneKey) ||
-      tab.agentStatusPaneKey === paneKey
-  )
-  if (exactPaneMatch) {
-    return exactPaneMatch
-  }
-
-  if (address) {
-    const handleMatch = tabs.find(
-      (tab) => tab.type === 'terminal' && (tab.terminal === address || tab.ptyId === address)
-    )
-    if (handleMatch) {
-      return handleMatch
-    }
-  }
-
+  const sessionId = extractAgentSessionId(row.entry.agent)
   if (sessionId) {
-    const sessionMatch = tabs.find(
-      (tab) =>
-        tab.type === 'agent-session' &&
-        (tab.sessionId === sessionId || tab.replacesSessionId === sessionId)
-    )
-    if (sessionMatch) {
-      return sessionMatch
-    }
+    keys.add(activityWorkerRowKey(row.hostId, execHostId, chatPaneKey(sessionId)))
   }
-
-  return tabs.find((tab) => paneKey.startsWith(`${tab.id}:`))
+  const botChatSessionId = row.botChatSessionId ?? row.entry.botChatSessionId
+  if (botChatSessionId) {
+    keys.add(activityWorkerRowKey(row.hostId, execHostId, chatPaneKey(botChatSessionId)))
+  }
+  return [...keys].map((key) => ({ key, at: row.timeAt }))
 }
 
-export function matchActivityRowTab(
-  row: ActivityCommandRow,
-  tabs: readonly ActivitySessionTabInfo[]
-): MatchedActivityRowTab | null {
-  const matched = resolveMatchedTab(row, tabs)
-  if (!matched) {
-    return null
+export function collectActivityRowsDismissTargets(
+  rows: readonly Pick<
+    ActivityCommandRow,
+    'key' | 'hostId' | 'timeAt' | 'dispatchId' | 'botChatSessionId' | 'entry'
+  >[]
+): ActivityDismissTarget[] {
+  const maxAtByKey = new Map<string, number>()
+  for (const row of rows) {
+    for (const target of collectActivityRowDismissTargets(row)) {
+      const prev = maxAtByKey.get(target.key)
+      if (prev === undefined || target.at > prev) {
+        maxAtByKey.set(target.key, target.at)
+      }
+    }
   }
-  let isSplitTerminalPane = false
-  if (matched.type === 'terminal') {
-    const groupKey = splitTerminalGroupKey(matched)
-    const siblingCount = tabs.filter(
-      (tab) => tab.type === 'terminal' && splitTerminalGroupKey(tab) === groupKey
-    ).length
-    isSplitTerminalPane =
-      siblingCount > 1 ||
-      (matched.parentTabId !== undefined &&
-        matched.id !== matched.parentTabId &&
-        matched.id.includes('::'))
-  }
-  return {
-    tabId: matched.id,
-    isPinned: matched.isPinned === true,
-    isSplitTerminalPane
-  }
+  return [...maxAtByKey].map(([key, at]) => ({ key, at }))
 }
 
 export function isActiveClosingState(dotState: ActivityCommandRow['dotState']): boolean {
@@ -237,7 +164,7 @@ export function buildActivityRowSwipeActions(args: {
         foreground: colors.onStatusRed,
         onPress: () => handlers.onCloseTab(row)
       }
-    : row.locallyCleared && !row.offline
+    : canSwipeRemoveActivityRow(row)
       ? {
           label: t('activity.swipe.remove', 'Remove'),
           accessibilityLabel: t('activity.actions.removeFromList', 'Remove from list'),

@@ -296,6 +296,7 @@ describe('useActivityTabClose & long-press integration', () => {
     expect(addPending).toHaveBeenCalledWith(relayedRow.key)
     expect(refetchHostAgents).toHaveBeenCalledWith('mac', 'runtime:linux-box')
     expect(removePending).not.toHaveBeenCalled()
+    expect(getActivityDismissedSnapshot()).toEqual({})
   })
 
   it('closes single split terminal pane via parentTabId::leafId and handles missing/refused tabs', async () => {

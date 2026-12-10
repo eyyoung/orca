@@ -4,6 +4,7 @@ import { Alert } from 'react-native'
 import type { ExecutionHostId } from '../../../src/shared/execution-host/execution-host'
 import type { ActivityBotIndex } from '../activity/activity-bot-index'
 import type { ActivityCommandRow } from '../activity/activity-command-model'
+import { collectActivityRowsDismissTargets } from '../activity/activity-tab-close'
 import { openActivityRowSession } from '../activity/activity-worker-open'
 import { dismissActivityRows } from '../activity/mobile-activity-dismissed-store'
 import { useActivityRowRemove } from '../activity/use-activity-row-remove'
@@ -141,7 +142,7 @@ export function useAgentListRowActions(
 
   const handleDismissRows = useCallback(
     (rows: readonly ActivityCommandRow[]) => {
-      handleDismissEntries(rows.map((row) => ({ key: row.key, at: row.timeAt })))
+      handleDismissEntries(collectActivityRowsDismissTargets(rows))
     },
     [handleDismissEntries]
   )
@@ -156,7 +157,7 @@ export function useAgentListRowActions(
     refetchHostAgents: refetchHostAgents ?? NOOP_REFETCH,
     onAddPendingClosedKey: extras?.onAddPendingClosedKey ?? NOOP_PENDING,
     onRemovePendingClosedKey: extras?.onRemovePendingClosedKey ?? NOOP_PENDING,
-    onDismissMissingRow: (entry) => handleDismissEntries([entry]),
+    onDismissEntries: handleDismissEntries,
     showToast
   })
 

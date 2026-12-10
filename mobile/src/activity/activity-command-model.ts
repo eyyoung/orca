@@ -1,7 +1,11 @@
-import { formatAgentTypeLabel } from '../../../src/shared/agent-status/presentation/agent-type-label'
-import type { AgentListGroupBy, AgentListView } from '../agents/agent-list-model'
+import type { AgentListView } from '../agents/agent-list-model'
 import { listedAgentVerdict } from '../agents/agent-list-rows'
 import { createActivityBotResolutionContext } from './activity-bot-resolution'
+import {
+  groupActivityCustomSections,
+  type ActivityCommandSection
+} from './activity-command-sections'
+import { canCloseActivityRowTab } from './activity-tab-close-policy'
 import {
   applyFrozenKeyOrder,
   NO_ACTIVITY_RANKS,
@@ -22,28 +26,12 @@ import {
 } from './activity-row-rollup'
 
 export type { ActivityBotIndex, ActivityBotRole, ActivityRowBot } from './activity-bot-resolution'
+export type { ActivityCommandSection, ActivitySectionKind } from './activity-command-sections'
 export type { ActivityCommandInput, ActivityCommandRow } from './activity-row-builder'
 export type { ActivityBadgeRollup, ActivityHostFilter } from './activity-row-rollup'
 export { activityRowMatchesQuery, computeActivityBadgeRollup } from './activity-row-rollup'
 
 export type ActivityStatusFilter = 'all' | 'needs-you' | 'working' | 'done'
-
-export type ActivitySectionKind =
-  | 'needs-you'
-  | 'working'
-  | 'recent'
-  | 'desktop'
-  | 'project'
-  | 'workspace'
-  | 'agent'
-
-export type ActivityCommandSection = Readonly<{
-  key: string
-  kind: ActivitySectionKind
-  title?: string
-  hostId?: string
-  data: readonly ActivityCommandRow[]
-}>
 
 export type ActivityCommandCounts = Readonly<{
   all: number
@@ -83,97 +71,6 @@ function matchesStatusFilter(partition: ActivityPartition, filter: ActivityStatu
   return partition === 'recent'
 }
 
-function sectionDescriptorFor(
-  row: ActivityCommandRow,
-  groupBy: Exclude<AgentListGroupBy, 'status'>,
-  hostNameById: ReadonlyMap<string, string>
-): { key: string; kind: ActivitySectionKind; title?: string; hostId?: string } {
-  if (groupBy === 'desktop') {
-    return row.entry.executionHost
-      ? {
-          key: `${row.hostId}:${row.entry.executionHost.id}`,
-          kind: 'desktop',
-          title: row.entry.executionHost.label,
-          hostId: row.hostId
-        }
-      : {
-          key: row.hostId,
-          kind: 'desktop',
-          title: hostNameById.get(row.hostId) ?? row.hostId,
-          hostId: row.hostId
-        }
-  }
-  if (groupBy === 'project') {
-    return {
-      key: `${row.hostId}:${row.entry.repo}`,
-      kind: 'project',
-      title:
-        row.entry.repo ||
-        (row.bot && row.botRole === 'home' ? row.bot.name : row.entry.workspaceName),
-      hostId: row.hostId
-    }
-  }
-  if (groupBy === 'workspace') {
-    return {
-      key: `${row.hostId}:${row.entry.worktreeId}`,
-      kind: 'workspace',
-      title: row.bot && row.botRole === 'home' ? row.bot.name : row.entry.workspaceName,
-      hostId: row.hostId
-    }
-  }
-  const label = formatAgentTypeLabel(row.entry.agent.agentType)
-  return { key: label, kind: 'agent', title: label }
-}
-
-function groupCustomSections(
-  rows: readonly ActivityCommandRow[],
-  groupBy: Exclude<AgentListGroupBy, 'status'>,
-  hostNameById: ReadonlyMap<string, string>,
-  frozenOrderBySection?: ReadonlyMap<string, readonly string[]> | null
-): ActivityCommandSection[] {
-  const drafts = new Map<
-    string,
-    {
-      key: string
-      kind: ActivitySectionKind
-      title?: string
-      hostId?: string
-      rows: ActivityCommandRow[]
-    }
-  >()
-  for (const row of rows) {
-    const descriptor = sectionDescriptorFor(row, groupBy, hostNameById)
-    const existing = drafts.get(descriptor.key)
-    if (existing) {
-      existing.rows.push(row)
-    } else {
-      drafts.set(descriptor.key, { ...descriptor, rows: [row] })
-    }
-  }
-  return [...drafts.values()]
-    .sort((a, b) => {
-      const urgentA = a.rows.some((r) => r.naturalPartition === 'needs-you') ? 0 : 1
-      const urgentB = b.rows.some((r) => r.naturalPartition === 'needs-you') ? 0 : 1
-      const latestA = Math.max(...a.rows.map((r) => r.timeAt))
-      const latestB = Math.max(...b.rows.map((r) => r.timeAt))
-      return urgentA - urgentB || latestB - latestA
-    })
-    .map((draft) => {
-      const sorted = [...draft.rows].sort(
-        (a, b) =>
-          (a.naturalPartition === 'needs-you' ? 0 : 1) -
-            (b.naturalPartition === 'needs-you' ? 0 : 1) || b.timeAt - a.timeAt
-      )
-      return {
-        key: draft.key,
-        kind: draft.kind,
-        title: draft.title,
-        hostId: draft.hostId,
-        data: applyFrozenKeyOrder(sorted, frozenOrderBySection?.get(draft.key))
-      }
-    })
-}
-
 export function buildActivityCommandModel(
   input: ActivityCommandInput,
   options: Readonly<{
@@ -196,12 +93,22 @@ export function buildActivityCommandModel(
   const isBotWorkerRow = (row: ActivityCommandRow): boolean =>
     row.botRole === 'worker' || Boolean(row.dispatchId)
 
+  const promoteToRoot = (row: ActivityCommandRow): ActivityCommandRow => {
+    if (row.depth === 0 && row.workers.length === 0) {
+      return row
+    }
+    const flattened: ActivityCommandRow = { ...row, depth: 0, workers: [] }
+    return row.depth > 0
+      ? { ...flattened, canCloseTab: canCloseActivityRowTab(flattened, input.botIndex) }
+      : flattened
+  }
+
   const selectRows = (roots: readonly ActivityCommandRow[]): ActivityCommandRow[] => {
     if (query) {
       return flattenActivityRows(roots)
         .filter((row) => matchesActivityHostFilter(row, hostFilter))
         .filter((row) => activityRowMatchesQuery(row, query, hostNameById))
-        .map((row) => ({ ...row, depth: 0, workers: [] }))
+        .map(promoteToRoot)
     }
     if (!view.showWorkers) {
       return flattenActivityRows(roots)
@@ -216,7 +123,7 @@ export function buildActivityCommandModel(
           const verdict = listedAgentVerdict(row.entry.agent)
           return !verdict?.foldedChild
         })
-        .map((row) => ({ ...row, depth: 0, workers: [] }))
+        .map(promoteToRoot)
     }
     const hostRoots = roots.filter((row) => matchesActivityHostFilter(row, hostFilter))
     const surfacedWorkers = hostRoots.flatMap((root) =>
@@ -227,7 +134,7 @@ export function buildActivityCommandModel(
             worker.naturalPartition === 'needs-you' ||
             worker.locallyCleared
         )
-        .map((worker) => ({ ...worker, depth: 0, workers: [] }))
+        .map(promoteToRoot)
     )
     const surfacedKeys = new Set(surfacedWorkers.map((worker) => worker.key))
     const trimmedRoots = hostRoots.map((root) =>
@@ -279,7 +186,7 @@ export function buildActivityCommandModel(
       (p) => byPartition[p]
     )
     return {
-      sections: groupCustomSections(
+      sections: groupActivityCustomSections(
         filtered,
         view.groupBy,
         hostNameById,

@@ -50,6 +50,14 @@ export function isBotChatTreeWorkerInActivityWindow(
   return now - (worker.settledAt ?? worker.startedAt) <= BOT_WORKER_RECENT_WINDOW_MS
 }
 
+function readWorkerChatSessionId(worker: BotChatTreeWorker): string | undefined {
+  if (!('chatSessionId' in worker)) {
+    return undefined
+  }
+  const value: unknown = worker.chatSessionId
+  return typeof value === 'string' && value.length > 0 ? value : undefined
+}
+
 function buildSyntheticAgentRow(
   chat: BotChatTreeChat,
   worker: BotChatTreeWorker,
@@ -177,12 +185,14 @@ export function mergeBotChatTreeWorkersForHost(args: {
       treeEntry,
       botIndex
     })
+    const botChatSessionId = readWorkerChatSessionId(worker)
     if (matchIdx >= 0) {
       matchedIndices.add(matchIdx)
       const base = merged[matchIdx]!
       merged[matchIdx] = {
         ...base,
         ...(worker.dispatchId && !base.dispatchId ? { dispatchId: worker.dispatchId } : {}),
+        ...(botChatSessionId && !base.botChatSessionId ? { botChatSessionId } : {}),
         workerBot: base.workerBot ?? treeEntry.bot,
         ...(worker.neverStarted ? { neverStarted: true } : {}),
         agent: {
@@ -234,6 +244,7 @@ export function mergeBotChatTreeWorkersForHost(args: {
       ...(executionHost ? { executionHost } : {}),
       workerBot: treeEntry.bot,
       ...(worker.dispatchId ? { dispatchId: worker.dispatchId } : {}),
+      ...(botChatSessionId ? { botChatSessionId } : {}),
       synthetic: true,
       ...(worker.neverStarted ? { neverStarted: true } : {})
     })

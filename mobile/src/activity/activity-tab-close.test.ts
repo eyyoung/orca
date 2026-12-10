@@ -14,6 +14,7 @@ import {
   buildActivityCloseMissingConfirmCopy,
   buildActivityRowSwipeActions,
   canCloseActivityRowTab,
+  canSwipeRemoveActivityRow,
   matchActivityRowTab,
   parseActivitySessionTabsList
 } from './activity-tab-close'
@@ -199,33 +200,57 @@ describe('Activity tab close eligibility and tab matching', () => {
       )
     ).toBe(false)
 
-    // Blocked: non-Home background chat inside bot's folderWorkspaceId (`folder:<id>` and raw id)
+    // Allowed: settled non-Home background chat inside bot's folderWorkspaceId (`folder:<id>` and raw id)
     expect(
       canCloseActivityRowTab(
         makeRow({
-          botRole: undefined,
+          botRole: 'home',
+          bot: { id: bot.id, name: bot.name, avatar: bot.avatar },
           entry: makeEntry({
             worktreeId: `folder:${bot.folderWorkspaceId}`,
+            worktreeBotHome: true,
             agent: makeAgent({ paneKey: chatPaneKey('side-chat-in-bot-folder') })
           })
         }),
         botIndex
       )
-    ).toBe(false)
+    ).toBe(true)
     expect(
       canCloseActivityRowTab(
         makeRow({
           botRole: undefined,
           entry: makeEntry({
             worktreeId: bot.folderWorkspaceId,
-            agent: makeAgent({ paneKey: chatPaneKey('side-chat-in-bot-folder') })
+            agent: makeAgent({
+              paneKey: 'agent-chat-tab-v1-abc',
+              orcaSessionId: 'side-chat-in-bot-folder'
+            })
           })
         }),
         botIndex
       )
-    ).toBe(false)
+    ).toBe(true)
+    // Allowed: standalone PTY inside Bot folder with explicit hasLivePty identity
+    expect(
+      canCloseActivityRowTab(
+        makeRow({
+          botRole: 'home',
+          bot: { id: bot.id, name: bot.name, avatar: bot.avatar },
+          entry: makeEntry({
+            worktreeId: `folder:${bot.folderWorkspaceId}`,
+            worktreeBotHome: true,
+            agent: makeAgent({
+              paneKey: 'tab-9:leaf-1',
+              address: 'term-9',
+              hasLivePty: true
+            })
+          })
+        }),
+        botIndex
+      )
+    ).toBe(true)
 
-    // Blocked: flattened top-level Bot Worker & synthetic bots.chatTree worker & nested worker
+    // Allowed: settled non-synthetic flattened top-level Bot Worker in its own worktree
     expect(
       canCloseActivityRowTab(
         makeRow({
@@ -235,7 +260,8 @@ describe('Activity tab close eligibility and tab matching', () => {
         }),
         botIndex
       )
-    ).toBe(false)
+    ).toBe(true)
+    // Blocked: synthetic bots.chatTree worker, nested depth > 0 worker, and unattributed worktreeBot row with ambiguous paneKey
     expect(
       canCloseActivityRowTab(
         makeRow({
@@ -243,6 +269,16 @@ describe('Activity tab close eligibility and tab matching', () => {
           synthetic: true,
           dispatchId: 'disp-1',
           entry: makeEntry({ dispatchId: 'disp-1', synthetic: true, worktreeId: 'wt-worker-1' })
+        }),
+        botIndex
+      )
+    ).toBe(false)
+    expect(
+      canCloseActivityRowTab(
+        makeRow({
+          depth: 1,
+          botRole: 'worker',
+          entry: makeEntry({ worktreeId: 'wt-worker-1' })
         }),
         botIndex
       )
@@ -445,6 +481,46 @@ describe('Activity tab close eligibility and tab matching', () => {
     })
     expect(offlineSwipe.leadingSwipe).toBeUndefined()
     expect(offlineSwipe.trailingSwipe).toBeUndefined()
+
+    // Settled synthetic depth-0 Bot Worker routes directly to red leading Remove (0 RPCs)
+    const onSyntheticRemove = vi.fn()
+    const settledSyntheticWorker = makeRow({
+      canCloseTab: false,
+      depth: 0,
+      dotState: 'done',
+      botRole: 'worker',
+      dispatchId: 'disp-synth-1',
+      synthetic: true,
+      entry: makeEntry({ dispatchId: 'disp-synth-1', synthetic: true })
+    })
+    expect(canSwipeRemoveActivityRow(settledSyntheticWorker)).toBe(true)
+    const synthSwipe = buildActivityRowSwipeActions({
+      row: settledSyntheticWorker,
+      colors,
+      t,
+      handlers: { ...handlers, onRemove: onSyntheticRemove }
+    })
+    expect(synthSwipe.leadingSwipe?.label).toBe('Remove')
+    expect(synthSwipe.leadingSwipe?.background).toBe(colors.statusRed)
+    synthSwipe.leadingSwipe?.onPress()
+    expect(onSyntheticRemove).toHaveBeenCalledWith(settledSyntheticWorker)
+    expect(handlers.onCloseTab).not.toHaveBeenCalled()
+
+    // Active / usage-limit / stopping / nested / stale synthetic Bot Workers and Bot Home Chats get no leadingSwipe
+    for (const disallowedRow of [
+      { ...settledSyntheticWorker, dotState: 'working' as const },
+      { ...settledSyntheticWorker, dotState: 'waiting' as const },
+      { ...settledSyntheticWorker, dotState: 'done' as const, reason: 'usage-limit' as const },
+      { ...settledSyntheticWorker, dotState: 'done' as const, stopping: true },
+      { ...settledSyntheticWorker, depth: 1 },
+      { ...settledSyntheticWorker, stale: true },
+      makeRow({ canCloseTab: false, botRole: 'home', dotState: 'done' })
+    ]) {
+      expect(canSwipeRemoveActivityRow(disallowedRow)).toBe(false)
+      expect(
+        buildActivityRowSwipeActions({ row: disallowedRow, colors, t, handlers }).leadingSwipe
+      ).toBeUndefined()
+    }
 
     // Removal confirm copies
     expect(

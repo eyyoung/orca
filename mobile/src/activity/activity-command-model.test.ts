@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentSessionStatusSummary } from '../../../src/shared/agent-session/agent-session-wire'
+import { DEFAULT_BOT_SIDEBAR_VIEW } from '../../../src/shared/bots/bot-sidebar-view'
 import { chatPaneKey } from '../../../src/shared/agent-session/view/chat-pane-address'
 import type { RuntimeWorktreeAgentRow } from '../../../src/shared/worktree/catalog/runtime-worktree-contracts'
 import { DEFAULT_AGENT_LIST_VIEW } from '../agents/agent-list-model'
+import { phoneBotSchema } from '../bots/host-bots-operations'
+import type { HomeComputerEntry } from '../home/bots/home-computer-record'
 import type { HostProfile } from '../host-catalog/host-profile'
 import type { Translate } from '../i18n/mobile-i18n'
 import type { HomeAgentEntry, HostWorktreeInfo } from '../worktree/catalog/home-worktree-info'
+import { buildActivityBotIndex } from './activity-bot-index'
 import {
   buildActivityCommandModel,
   computeActivityBadgeRollup,
@@ -530,5 +534,154 @@ describe('Activity command model, structured overlay, rank lock & presentation',
     expect(cache1.get(`mac:runtime:linux-dev:${paneKey}`)).toBe('All checks passed.')
     expect(denoiseAssistantMessage('yes', 'Run checks')).toBe('')
     expect(denoiseAssistantMessage('Run checks', 'Run checks')).toBe('')
+  })
+
+  it('updates canCloseTab dynamically across status changes and distinguishes synthetic vs live Bot Workers', () => {
+    const bot = phoneBotSchema.parse({
+      id: 'bot-atlas',
+      name: 'Atlas',
+      folder: 'atlas',
+      folderWorkspaceId: 'fw-atlas',
+      avatar: 'mascot:A1',
+      avatarColor: '#1e293b',
+      avatarOutfit: 'detective',
+      paused: false,
+      agent: 'claude',
+      launch: {},
+      notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true },
+      members: [],
+      slack: null,
+      linear: null,
+      github: null,
+      google: false,
+      lookAround: null,
+      tidyUp: null,
+      itemsStale: null,
+      cancelledWaits: [],
+      chatSessionId: 'atlas-home',
+      offerAnswers: {},
+      acceptedOffers: {},
+      shareViewer: null,
+      sharedFrom: null
+    })
+    const computer: HomeComputerEntry = {
+      key: 'mac\nlocal',
+      pairedHostId: 'mac',
+      executionHost: 'local',
+      mode: 'live',
+      readAt: NOW,
+      answer: {
+        kind: 'bots',
+        enabled: true,
+        bots: [bot],
+        hideBotCreated: false,
+        view: DEFAULT_BOT_SIDEBAR_VIEW,
+        takesCreate: true,
+        takesTemplates: false,
+        waits: {},
+        needsYou: {}
+      }
+    }
+    const botIndex = buildActivityBotIndex([computer])
+    const sideSession = 'side-dynamic'
+    const workerSession = 'worker-dynamic'
+
+    const baseInfo: HostWorktreeInfo = {
+      hostId: 'mac',
+      totalWorktrees: 2,
+      activeCount: 2,
+      agents: [
+        makeEntry(
+          makeAgent(chatPaneKey(sideSession), { state: 'working', orcaSessionId: sideSession }),
+          {
+            worktreeId: `folder:${bot.folderWorkspaceId}`,
+            worktreeBot: bot.name,
+            worktreeBotHome: true
+          }
+        ),
+        makeEntry(
+          makeAgent(chatPaneKey(workerSession), {
+            state: 'working',
+            orcaSessionId: workerSession,
+            parentPaneKey: chatPaneKey(bot.chatSessionId!)
+          }),
+          { worktreeId: 'wt-worker-dyn', worktreeBot: bot.name }
+        )
+      ]
+    }
+
+    const whileWorking = buildActivityCommandModel(
+      {
+        hosts: [hostProfile('mac', 'Mac')],
+        hostStates: { mac: 'connected' },
+        worktreeInfo: { mac: baseInfo },
+        now: NOW,
+        marks: {},
+        statusByRowKey: new Map(),
+        lastMessageCache: new Map(),
+        botIndex
+      },
+      { view: DEFAULT_AGENT_LIST_VIEW, statusFilter: 'all', hostFilter: null, query: '' }
+    )
+    for (const row of whileWorking.sections.flatMap((s) => s.data)) {
+      expect(row.canCloseTab, row.key).toBe(false)
+    }
+
+    // Overlay flips to usage-limit on sideSession -> still not closable; overlay flips to done on worker -> closable!
+    const statusByRowKey = new Map<string, AgentSessionStatusSummary>([
+      [
+        `mac:${chatPaneKey(sideSession)}`,
+        makeOverlay(sideSession, {
+          status: 'idle',
+          usageLimitContinue: { turnItemId: 't1', resetsAt: NOW + 60_000, state: 'scheduled' }
+        })
+      ],
+      [
+        `mac:${chatPaneKey(workerSession)}`,
+        makeOverlay(workerSession, { status: 'idle', turnOutcome: 'success' })
+      ]
+    ])
+    const afterOverlay = buildActivityCommandModel(
+      {
+        hosts: [hostProfile('mac', 'Mac')],
+        hostStates: { mac: 'connected' },
+        worktreeInfo: { mac: baseInfo },
+        now: NOW,
+        marks: {},
+        statusByRowKey,
+        lastMessageCache: new Map(),
+        botIndex
+      },
+      { view: DEFAULT_AGENT_LIST_VIEW, statusFilter: 'all', hostFilter: null, query: '' }
+    )
+    const rowsByKey = new Map(
+      afterOverlay.sections.flatMap((s) => s.data).map((r) => [r.entry.agent.paneKey, r])
+    )
+    expect(rowsByKey.get(chatPaneKey(sideSession))?.canCloseTab).toBe(false)
+    expect(rowsByKey.get(chatPaneKey(workerSession))?.depth).toBe(0)
+    expect(rowsByKey.get(chatPaneKey(workerSession))?.canCloseTab).toBe(true)
+
+    // Once sideSession truly settles (no usage-limit), it becomes closable
+    statusByRowKey.set(
+      `mac:${chatPaneKey(sideSession)}`,
+      makeOverlay(sideSession, { status: 'idle', turnOutcome: 'success' })
+    )
+    const settled = buildActivityCommandModel(
+      {
+        hosts: [hostProfile('mac', 'Mac')],
+        hostStates: { mac: 'connected' },
+        worktreeInfo: { mac: baseInfo },
+        now: NOW,
+        marks: {},
+        statusByRowKey,
+        lastMessageCache: new Map(),
+        botIndex
+      },
+      { view: DEFAULT_AGENT_LIST_VIEW, statusFilter: 'all', hostFilter: null, query: '' }
+    )
+    const settledSide = settled.sections
+      .flatMap((s) => s.data)
+      .find((r) => r.entry.agent.paneKey === chatPaneKey(sideSession))
+    expect(settledSide?.canCloseTab).toBe(true)
   })
 })

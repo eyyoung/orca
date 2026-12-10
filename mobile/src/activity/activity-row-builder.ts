@@ -40,6 +40,7 @@ export type ActivityCommandRow = Readonly<
     bot?: ActivityRowBot
     botRole?: ActivityBotRole
     dispatchId?: string
+    botChatSessionId?: string
     synthetic?: true
     neverStarted?: true
     canCloseTab: boolean
@@ -118,8 +119,13 @@ export function buildHostCommandRows(
       {
         hostId,
         offline: !connected,
+        stale: !live,
         locallyCleared,
         depth,
+        dotState,
+        reason,
+        stopping,
+        bot,
         botRole,
         dispatchId: entry.dispatchId,
         synthetic: entry.synthetic,
@@ -149,6 +155,7 @@ export function buildHostCommandRows(
       ...(cachedLastMessage ? { cachedLastMessage } : {}),
       ...(bot && botRole ? { bot, botRole } : {}),
       ...(entry.dispatchId ? { dispatchId: entry.dispatchId } : {}),
+      ...(entry.botChatSessionId ? { botChatSessionId: entry.botChatSessionId } : {}),
       ...(entry.synthetic ? { synthetic: true } : {}),
       ...(entry.neverStarted ? { neverStarted: true } : {}),
       canCloseTab,

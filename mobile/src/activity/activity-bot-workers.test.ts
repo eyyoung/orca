@@ -26,6 +26,7 @@ import {
 } from './activity-bot-workers'
 import { buildActivityCommandModel } from './activity-command-model'
 import type { ActivityCommandRow } from './activity-row-builder'
+import { canSwipeRemoveActivityRow } from './activity-tab-close-policy'
 import { openActivityRowSession, shouldResolveWorkerByDispatch } from './activity-worker-open'
 import { homeBotChatTreesQuery } from './use-home-bot-chat-trees'
 
@@ -475,6 +476,48 @@ describe('Bot Worker visibility, bots.chatTree merging, flat command model, and 
     expect(recentSection?.data).toHaveLength(1)
     expect(recentSection?.data[0]?.dispatchId).toBe('disp-released-3')
     expect(recentSection?.data[0]?.depth).toBe(0)
+    expect(recentSection?.data[0]?.canCloseTab).toBe(false)
+    expect(canSwipeRemoveActivityRow(recentSection!.data[0]!)).toBe(true)
+
+    // Optional worker.chatSessionId from bots.chatTree populates botChatSessionId for dismissal only (synthetic/orcaSessionId unchanged)
+    const workerWithChatSession: BotChatTreeWorker & { chatSessionId: string } = {
+      key: 'released-chat-worker',
+      title: 'Released structured worker',
+      state: 'done',
+      startedAt: NOW - 120_000,
+      settledAt: NOW - 60_000,
+      worktreeId: 'wt-released-chat',
+      dispatchId: 'disp-released-chat',
+      chatSessionId: 'worker-chat-sess-9'
+    }
+    const mergedWithChatSession = mergeBotChatTreeWorkersForHost({
+      hostId: 'mac',
+      entries: [],
+      chatTrees: [
+        {
+          ...chatTrees[0]!,
+          tree: {
+            workspaceChats: {},
+            chats: [
+              {
+                ...chatTrees[0]!.tree.chats[0]!,
+                running: [],
+                runningTotal: 0,
+                finished: [workerWithChatSession],
+                finishedTotal: 1
+              }
+            ]
+          }
+        }
+      ],
+      worktreeInfo,
+      hosts: [makeHost()],
+      botIndex,
+      now: NOW
+    })
+    expect(mergedWithChatSession[0]?.synthetic).toBe(true)
+    expect(mergedWithChatSession[0]?.botChatSessionId).toBe('worker-chat-sess-9')
+    expect(mergedWithChatSession[0]?.agent.orcaSessionId).toBeUndefined()
 
     // showWorkers: false hides working & recent workers, keeping needs-you workers only
     const hiddenWorkersModel = buildActivityCommandModel(
