@@ -246,7 +246,11 @@ export function MobileHomeSessionsTab(
         group={section.group}
         collapsed={section.collapsed}
         hasRows={section.group.worktrees.length > 0}
-        onToggleCollapse={(mergeKey) => prefs.toggleProjectCollapse(mergeKey, defaultCollapsedKeys)}
+        onToggleCollapse={(mergeKey) => {
+          if (!isSearching) {
+            prefs.toggleProjectCollapse(mergeKey, defaultCollapsedKeys)
+          }
+        }}
         onQuickAdd={(group) => setQuickActionProjectKey(group.mergeKey)}
       />
     </View>

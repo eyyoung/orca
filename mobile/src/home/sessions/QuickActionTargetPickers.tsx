@@ -26,10 +26,17 @@ export function QuickActionTargetPickers(
     hostTabs: readonly AggregatedProjectInstance[]
     sameHostInstances: readonly AggregatedProjectInstance[]
     selectedInstance: AggregatedProjectInstance
+    disabled?: boolean
     onSelectInstance: (instance: AggregatedProjectInstance) => void
   }>
 ) {
-  const { hostTabs, sameHostInstances, selectedInstance, onSelectInstance } = props
+  const {
+    hostTabs,
+    sameHostInstances,
+    selectedInstance,
+    disabled: pickerDisabled = false,
+    onSelectInstance
+  } = props
   const t = useMobileTranslation()
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
@@ -48,7 +55,8 @@ export function QuickActionTargetPickers(
           >
             {hostTabs.map((inst) => {
               const selected = inst.targetKey === selectedInstance.targetKey
-              const disabled = !inst.hostConnected
+              const hostOffline = !inst.hostConnected
+              const disabled = pickerDisabled || hostOffline
               return (
                 <Pressable
                   key={inst.targetKey}
@@ -75,7 +83,7 @@ export function QuickActionTargetPickers(
                   >
                     {inst.hostLabel}
                   </Text>
-                  {disabled ? (
+                  {hostOffline ? (
                     <Text style={styles.offlineTag}>{t('agents.sections.offline', 'Offline')}</Text>
                   ) : null}
                 </Pressable>
@@ -101,12 +109,14 @@ export function QuickActionTargetPickers(
                 <Pressable
                   key={inst.instanceKey}
                   accessibilityRole="button"
-                  accessibilityState={{ selected }}
+                  accessibilityState={{ selected, disabled: pickerDisabled }}
+                  disabled={pickerDisabled}
                   onPress={() => onSelectInstance(inst)}
                   style={({ pressed }) => [
                     styles.hostPill,
                     selected && styles.hostPillSelected,
-                    pressed && pressedStyle
+                    pickerDisabled && styles.hostPillDisabled,
+                    pressed && !pickerDisabled && pressedStyle
                   ]}
                 >
                   <Text

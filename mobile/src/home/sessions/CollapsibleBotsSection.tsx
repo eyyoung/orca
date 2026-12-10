@@ -161,8 +161,8 @@ export function CollapsibleBotsSection(props: {
           accessibilityLabel={t('home.sessions.botsSectionToggle', 'Bots, {{count}}', {
             count: headerCount
           })}
-          onPress={onToggleCollapsed}
-          style={({ pressed }) => [styles.headerMain, pressed && pressedStyle]}
+          onPress={isSearching ? undefined : onToggleCollapsed}
+          style={({ pressed }) => [styles.headerMain, !isSearching && pressed && pressedStyle]}
         >
           {expanded ? (
             <ChevronDown size={15} color={colors.textSecondary} strokeWidth={2.2} />

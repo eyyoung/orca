@@ -5,6 +5,7 @@ import {
   hostNewWorktreeSessionRoute,
   readCreatedWorkspaceWarning
 } from './host-new-worktree-session-route'
+import { mobileSessionRouteTarget } from './session/mobile-session-route'
 
 const route = (hostWarning: string | undefined, setup: boolean) =>
   Object.fromEntries(
@@ -46,4 +47,30 @@ it('carries the setup flag beside the joined warning that older readers show', (
   // Past the shell's route cap the flag is dropped, never the route.
   const long = route('x'.repeat(1000), true)
   expect([long.setup, long.warning?.endsWith(line)]).toEqual([undefined, true])
+
+  expect(
+    mobileSessionRouteTarget({
+      hostId: 'host-1',
+      worktreeId: 'wt-1',
+      name: 'feature',
+      createdWarning: createdWorkspaceWarning('Startup terminal failed.', {
+        setupNeedsNewerHost: true
+      }),
+      executionHost: 'runtime:wsl',
+      standalone: true
+    })
+  ).toEqual({
+    name: '[hostId]/session/[worktreeId]',
+    params: {
+      hostId: 'host-1',
+      worktreeId: 'wt-1',
+      name: 'feature',
+      created: '1',
+      warning: `Startup terminal failed. ${line}`,
+      setup: 'update',
+      hostWarning: 'Startup terminal failed.',
+      executionHost: 'runtime:wsl',
+      standalone: '1'
+    }
+  })
 })

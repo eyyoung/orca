@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../src/shared/execution-host/execution-host'
 import { STRUCTURED_AGENT_SESSION_RUNTIME_CAPABILITY } from '../../../../src/shared/agent-session/capabilities/agent-session-runtime-capabilities'
@@ -66,6 +66,8 @@ export function useSessionsQuickLaunch(
     visible && pairedHostId && executionHostId && targetWorktreeId && hostConnected
       ? `${pairedHostId}\n${executionHostId}\n${targetWorktreeId}`
       : null
+  const requestKeyRef = useRef(requestKey)
+  requestKeyRef.current = requestKey
 
   const getScopedClient = useCallback((): RpcClient | null => {
     if (!pairedHostId || !executionHostId || !hostConnected) {
@@ -191,10 +193,11 @@ export function useSessionsQuickLaunch(
       if (launchingId !== null || !targetWorktreeId || !requestKey) {
         return null
       }
+      const launchKey = requestKey
       const scopedClient = getScopedClient()
       if (!scopedClient) {
         setLaunchError({
-          key: requestKey,
+          key: launchKey,
           message: t('home.sessions.quickLaunch.hostOfflineShort', 'Host is offline')
         })
         return null
@@ -208,8 +211,11 @@ export function useSessionsQuickLaunch(
           worktreeId: targetWorktreeId,
           choice
         })
+        if (requestKeyRef.current !== launchKey) {
+          return null
+        }
         if (outcome.kind === 'error') {
-          setLaunchError({ key: requestKey, message: outcome.message })
+          setLaunchError({ key: launchKey, message: outcome.message })
         }
         return outcome
       } finally {

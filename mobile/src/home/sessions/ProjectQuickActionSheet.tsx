@@ -161,22 +161,24 @@ export function ProjectQuickActionSheet(
     }
     if (outcome.kind === 'navigate') {
       onRememberHost(project.mergeKey, selectedInstance.targetKey)
-      handleClose()
-      onNavigateSession(
-        selectedInstance,
-        mainWorktree.worktreeId,
-        mainWorktree.displayName,
-        outcome.paneKey
+      followUp.closeThen(() =>
+        onNavigateSession(
+          selectedInstance,
+          mainWorktree.worktreeId,
+          mainWorktree.displayName,
+          outcome.paneKey
+        )
       )
     } else if (outcome.kind === 'fallback-open') {
       onRememberHost(project.mergeKey, selectedInstance.targetKey)
-      handleClose()
-      onNavigateSession(
-        selectedInstance,
-        mainWorktree.worktreeId,
-        mainWorktree.displayName,
-        undefined,
-        true
+      followUp.closeThen(() =>
+        onNavigateSession(
+          selectedInstance,
+          mainWorktree.worktreeId,
+          mainWorktree.displayName,
+          undefined,
+          true
+        )
       )
     } else if (outcome.kind === 'cancelled') {
       handleClose()
@@ -185,6 +187,7 @@ export function ProjectQuickActionSheet(
 
   const repoIcon = project ? readMobileRepoIcon(project.repoIcon) : null
   const repoColor = resolveRepoBadgeColor(project?.badgeColor)
+  const isLaunching = quickLaunch.launchingId !== null
   const hostOnline = selectedInstance?.hostConnected === true
   const optionAAvailable = hostOnline && mainWorktree?.kind === 'available'
   const optionADisabledReason = !hostOnline
@@ -210,7 +213,12 @@ export function ProjectQuickActionSheet(
       : t('home.sessions.quickLaunch.newWorktree', 'New worktree')
 
   return (
-    <BottomDrawer visible={project !== null} {...followUp.drawerProps} dragContentToDismiss>
+    <BottomDrawer
+      visible={project !== null}
+      {...followUp.drawerProps}
+      dismissible={!isLaunching}
+      dragContentToDismiss
+    >
       {project && selectedInstance ? (
         <View style={styles.sheet}>
           <SheetHeader
@@ -223,6 +231,7 @@ export function ProjectQuickActionSheet(
             hostTabs={hostTabs}
             sameHostInstances={sameHostInstances}
             selectedInstance={selectedInstance}
+            disabled={isLaunching}
             onSelectInstance={(inst) =>
               setPickedState({
                 mergeKey: project.mergeKey,
@@ -323,15 +332,15 @@ export function ProjectQuickActionSheet(
 
             <Pressable
               accessibilityRole="button"
-              disabled={!hostOnline}
+              disabled={!hostOnline || isLaunching}
               onPress={() => {
                 onRememberHost(project.mergeKey, selectedInstance.targetKey)
                 followUp.closeThen(() => onOpenNewWorktree(selectedInstance))
               }}
               style={({ pressed }) => [
                 styles.optionRow,
-                !hostOnline && styles.optionDisabled,
-                pressed && hostOnline && styles.optionPressed
+                (!hostOnline || isLaunching) && styles.optionDisabled,
+                pressed && hostOnline && !isLaunching && styles.optionPressed
               ]}
             >
               <View style={styles.optionIconSlot}>

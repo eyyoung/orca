@@ -232,6 +232,7 @@ export function useHomeRepoCatalogs(args: {
     await queryClient
       .refetchQueries(
         {
+          type: 'active',
           predicate: (query) =>
             query.queryKey[0] === 'orca' && query.queryKey[2] === hostRepoCatalogQuery.family
         },

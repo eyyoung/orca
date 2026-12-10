@@ -50,6 +50,33 @@ export function readCreatedWorkspaceWarning(params: {
     : { text: params.warning?.trim() ?? '', setupUpdate: false }
 }
 
+export function hostNewWorktreeSessionParams(
+  path: `/h/${string}/session/${string}`,
+  worktreeName: string,
+  warning?: CreatedWorkspaceWarning
+): Record<string, string> {
+  const params = new URLSearchParams({ name: worktreeName, created: '1' })
+  const hostText = warning?.text?.trim() ?? ''
+  const said = [hostText, warning?.setupNeedsNewerHost ? createdSetupNeedsNewerHostLine() : '']
+    .filter(Boolean)
+    .join(' ')
+  if (said) {
+    params.set('warning', said)
+  }
+  if (warning?.setupNeedsNewerHost) {
+    const flagged = new URLSearchParams(params)
+    flagged.set(CREATED_SETUP_UPDATE_PARAM, 'update')
+    if (hostText) {
+      flagged.set(CREATED_HOST_WARNING_PARAM, hostText)
+    }
+    // Past the cap the shell refuses the route, so a long warning keeps only the joined sentence.
+    if (`${path}?${flagged}`.length <= BRIDGE_MAX_ROUTE_HREF_CHARS - ROUTE_HREF_SLACK) {
+      return Object.fromEntries(flagged.entries())
+    }
+  }
+  return Object.fromEntries(params.entries())
+}
+
 /**
  * `warning` keeps the sentence joined on, for session pages and shells that predate the flag; `setup`
  * and `hostWarning` let newer ones show the update notice beside the host's own words.
@@ -60,25 +87,7 @@ export function hostNewWorktreeSessionRoute(
   worktreeName: string,
   warning?: CreatedWorkspaceWarning
 ): `/h/${string}/session/${string}?${string}` {
-  const params = new URLSearchParams({ name: worktreeName, created: '1' })
-  const hostText = warning?.text?.trim() ?? ''
-  const said = [hostText, warning?.setupNeedsNewerHost ? createdSetupNeedsNewerHostLine() : '']
-    .filter(Boolean)
-    .join(' ')
-  if (said) {
-    params.set('warning', said)
-  }
   const path: `/h/${string}/session/${string}` = `/h/${encodeURIComponent(hostId)}/session/${encodeURIComponent(worktreeId)}`
-  if (warning?.setupNeedsNewerHost) {
-    const flagged = new URLSearchParams(params)
-    flagged.set(CREATED_SETUP_UPDATE_PARAM, 'update')
-    if (hostText) {
-      flagged.set(CREATED_HOST_WARNING_PARAM, hostText)
-    }
-    // Past the cap the shell refuses the route, so a long warning keeps only the joined sentence.
-    if (`${path}?${flagged}`.length <= BRIDGE_MAX_ROUTE_HREF_CHARS - ROUTE_HREF_SLACK) {
-      return `${path}?${flagged}`
-    }
-  }
+  const params = new URLSearchParams(hostNewWorktreeSessionParams(path, worktreeName, warning))
   return `${path}?${params}`
 }

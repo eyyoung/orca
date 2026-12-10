@@ -1,16 +1,15 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import type { useRouter } from 'expo-router'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../src/shared/execution-host/execution-host'
-import { HostProtocolGate } from '../../components/host-connection/HostProtocolGate'
-import { useHostProtocolGates } from '../../components/host-connection/host-protocol-gates-context'
-import { hostNewWorktreeSessionRoute } from '../../host-new-worktree-session-route'
-import { workspaceRouteHref } from '../../navigation/workspace-execution-host'
+import { useResponsiveLayout } from '../../layout/responsive-layout'
 import { NewWorktreeModalController } from '../../new-workspace/creation/modal/NewWorktreeModalController'
 import { openExternalLink } from '../../platform/external-links/external-link'
 import type { MobileSessionRouteParams } from '../../session/mobile-session-route'
+import { useHostClient } from '../../transport/connection/host-client-hooks'
+import { useHostStatusGates } from '../../transport/connection/host-status-gates'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import type { HostWorktreeInfo } from '../../worktree/catalog/home-worktree-info'
 import type { HomeRelayedHostPick } from '../home-wsl-host-agents'
@@ -32,39 +31,61 @@ export function SessionsNewWorktreeModal(
     onClose: () => void
   }>
 ) {
-  const { request } = props
-  if (!request) {
+  const { request, router, onClose } = props
+  const { isWideLayout } = useResponsiveLayout()
+  const { client, state } = useHostClient(request?.pairedHostId)
+  const gates = useHostStatusGates({
+    hostId: request?.pairedHostId,
+    client,
+    connState: state
+  })
+  const blocked = gates.compatVerdict.kind === 'blocked'
+
+  useEffect(() => {
+    if (!request || !blocked) {
+      return
+    }
+    const hostId = request.pairedHostId
+    onClose()
+    router.push(`/h/${encodeURIComponent(hostId)}`)
+  }, [blocked, onClose, request, router])
+
+  if (!request || blocked || (isWideLayout && gates.statusPending)) {
     return null
   }
   return (
-    <HostProtocolGate hostId={request.pairedHostId} transparentWhilePending>
-      <SessionsNewWorktreeModalInner
-        request={request}
-        allClients={props.allClients}
-        worktreeInfo={props.worktreeInfo}
-        relayedPicks={props.relayedPicks}
-        router={props.router}
-        openMobileSession={props.openMobileSession}
-        onClose={props.onClose}
-      />
-    </HostProtocolGate>
+    <SessionsNewWorktreeModalInner
+      request={request}
+      hostCapabilities={gates.hostCapabilities}
+      allClients={props.allClients}
+      worktreeInfo={props.worktreeInfo}
+      relayedPicks={props.relayedPicks}
+      openMobileSession={props.openMobileSession}
+      onClose={onClose}
+    />
   )
 }
 
 function SessionsNewWorktreeModalInner(
   props: Readonly<{
     request: SessionsNewWorktreeRequest
+    hostCapabilities: readonly string[]
     allClients: readonly { hostId: string; client: RpcClient }[]
     worktreeInfo: Readonly<Record<string, HostWorktreeInfo>>
     relayedPicks: readonly HomeRelayedHostPick[]
-    router: ReturnType<typeof useRouter>
     openMobileSession: (params: MobileSessionRouteParams) => void
     onClose: () => void
   }>
 ) {
-  const { request, allClients, worktreeInfo, relayedPicks, router, openMobileSession, onClose } =
-    props
-  const { hostCapabilities } = useHostProtocolGates()
+  const {
+    request,
+    hostCapabilities,
+    allClients,
+    worktreeInfo,
+    relayedPicks,
+    openMobileSession,
+    onClose
+  } = props
   const client = useMemo(
     () => allClients.find((entry) => entry.hostId === request.pairedHostId)?.client ?? null,
     [allClients, request.pairedHostId]
@@ -105,20 +126,11 @@ function SessionsNewWorktreeModalInner(
       onClose={onClose}
       onCreated={(worktreeId, name, warning, executionHost) => {
         onClose()
-        if (warning) {
-          const href = `${hostNewWorktreeSessionRoute(
-            request.pairedHostId,
-            worktreeId,
-            name,
-            warning
-          )}&standalone=1`
-          router.push(workspaceRouteHref(href, executionHost))
-          return
-        }
         openMobileSession({
           hostId: request.pairedHostId,
           worktreeId,
           name,
+          ...(warning ? { createdWarning: warning } : {}),
           ...(executionHost ? { executionHost } : {}),
           standalone: true
         })
