@@ -7,13 +7,14 @@ import {
   type QueryObserverResult
 } from '@tanstack/react-query'
 import { warmUpWebShell } from '../../modules/orca-mobile-web-shell/src/index'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../src/shared/execution-host/execution-host'
 import { buildActivityBotIndex } from '../activity/activity-bot-resolution'
 import {
   computeActivityBadgeRollup,
   type ActivityCommandInput
 } from '../activity/activity-command-model'
+import { useActivityDismissedMarks } from '../activity/mobile-activity-dismissed-store'
 import { useActivityMarks } from '../activity/mobile-activity-marks-store'
+import { useStaleClearedMarksGc } from '../activity/use-stale-cleared-marks-gc'
 import { useHomeBotChatTrees } from '../activity/use-home-bot-chat-trees'
 import { usePendingClosedActivityKeys } from '../activity/use-pending-closed-activity-keys'
 import { useHomeStructuredStatusOverlay } from '../activity/use-home-structured-status-overlay'
@@ -39,7 +40,7 @@ import { homeStatsQuery } from '../stats/home-stats-summary-read'
 import { totalHomeStats, type HomeStatsRow } from '../stats/home-stats-total'
 import { useHomeBots } from './bots/use-home-bots'
 import { projectHomeHostConnections } from './home-host-connection-projection'
-import { withRelayedHostBotAttribution } from './home-wsl-host-agents'
+import { buildRelayedHostLabels, withRelayedHostBotAttribution } from './home-wsl-host-agents'
 import { useHomeAgentRefresh } from './use-home-agent-refresh'
 import { useHomeStoredCountsRestore } from './use-home-stored-counts-restore'
 import { useHomeUnreachableHosts } from './use-home-unreachable-hosts'
@@ -172,6 +173,7 @@ export function useMobileHomeData() {
   const now = useNow(30_000, homeFocused)
 
   const activityMarks = useActivityMarks()
+  const activityDismissedMarks = useActivityDismissedMarks()
   useHostAcknowledgedReads(allClients, hostStates, hostLastConnected, homeFocused)
   const connectedHosts = useMemo(
     () => sortedHosts.filter((host) => hostStates[host.id] === 'connected'),
@@ -205,19 +207,10 @@ export function useMobileHomeData() {
     computers: bots.computers,
     homeFocused
   })
-  const relayedLabels = useMemo(() => {
-    const map = new Map<string, string>()
-    for (const pick of relayedPicks) {
-      map.set(`${pick.desktopHostId}\n${pick.host.hostId}`, pick.host.label)
-    }
-    for (const computer of bots.computers) {
-      const label = bots.labels.get(computer.key)
-      if (computer.executionHost !== LOCAL_EXECUTION_HOST_ID && label) {
-        map.set(`${computer.pairedHostId}\n${computer.executionHost}`, label)
-      }
-    }
-    return map
-  }, [relayedPicks, bots.computers, bots.labels])
+  const relayedLabels = useMemo(
+    () => buildRelayedHostLabels(relayedPicks, bots.computers, bots.labels),
+    [relayedPicks, bots.computers, bots.labels]
+  )
 
   const structuredOverlay = useHomeStructuredStatusOverlay({
     clients: allClients,
@@ -245,6 +238,7 @@ export function useMobileHomeData() {
       now,
       pendingActivity,
       marks: activityMarks,
+      dismissedMarks: activityDismissedMarks,
       statusByRowKey: structuredOverlay.statusByRowKey,
       lastMessageCache: structuredOverlay.lastMessageCache,
       botIndex: activityBotIndex,
@@ -259,6 +253,7 @@ export function useMobileHomeData() {
       now,
       pendingActivity,
       activityMarks,
+      activityDismissedMarks,
       structuredOverlay,
       activityBotIndex,
       botChatTrees,
@@ -266,6 +261,7 @@ export function useMobileHomeData() {
       relayedLabels
     ]
   )
+  useStaleClearedMarksGc(activityCommandInput)
   const activityBadges = useMemo(
     () => computeActivityBadgeRollup(activityCommandInput),
     [activityCommandInput]

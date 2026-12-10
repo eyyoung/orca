@@ -8743,10 +8743,12 @@
   },
   "activity": {
     "actions": {
-      "closeTab": "Fermer l’onglet"
+      "closeTab": "Fermer l’onglet",
+      "removeFromList": "Retirer de la liste"
     },
     "swipe": {
-      "close": "Fermer"
+      "close": "Fermer",
+      "remove": "Retirer"
     },
     "closeTab": {
       "activeTitle": "Arrêter et fermer cette session ?",
@@ -8758,11 +8760,27 @@
       "splitPaneNote": "Seul ce volet de terminal scindé sera fermé.",
       "pinnedNote": "Cet onglet est épinglé et sera détaché puis fermé.",
       "pinnedRefused": "Impossible de fermer un onglet épinglé.",
-      "alreadyClosed": "Cet onglet de session est déjà fermé."
+      "alreadyClosed": "Cet onglet de session est déjà fermé.",
+      "removeMissingTitle": "Retirer la session introuvable ?",
+      "removeMissingMessage": "L’onglet ou l’espace de travail de « {{title}} » n’existe plus. Le retirer de la liste d’activité ?",
+      "removeMissingConfirm": "Retirer"
     },
     "workerOpen": {
       "neverStarted": "Ce worker a échoué avant le démarrage d’une session.",
       "offline": "Reconnectez son ordinateur pour ouvrir ce worker."
+    },
+    "collapsed": {
+      "clearAll": "Tout vider"
+    },
+    "removeModal": {
+      "title": "Retirer de la liste d’activité ?",
+      "clearedMessage": "Retirer « {{title}} » de la liste d’activité ? Il n’apparaîtra plus dans la liste des éléments effacés sauf en cas de nouvelle activité.",
+      "missingWorkspaceMessage": "L’espace de travail de « {{title}} » n’existe plus. Retirer cette entrée de la liste d’activité ?",
+      "activeMessage": "Retirer « {{title}} » de la liste d’activité ? Il restera masqué sur cet appareil sauf en cas de nouvelle activité.",
+      "clearAllTitle": "Supprimer tous les éléments effacés ?",
+      "clearAllConfirm": "Tout vider",
+      "clearAllMessageOne": "Retirer 1 élément effacé de la liste d’activité ? Les éléments inactifs et hors ligne ne seront pas affectés.",
+      "clearAllMessageMany": "Retirer {{count}} éléments effacés de la liste d’activité ? Les éléments inactifs et hors ligne ne seront pas affectés."
     }
   }
 }

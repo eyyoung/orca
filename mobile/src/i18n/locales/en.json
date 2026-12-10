@@ -9191,12 +9191,14 @@
   "activity": {
     "actions": {
       "restore": "Restore",
-      "closeTab": "Close tab"
+      "closeTab": "Close tab",
+      "removeFromList": "Remove from list"
     },
     "collapsed": {
       "idleCount": "{{count}} idle",
       "clearedCount": "{{count}} cleared",
-      "offlineHosts": "{{count}} offline host"
+      "offlineHosts": "{{count}} offline host",
+      "clearAll": "Clear all"
     },
     "empty": {
       "filteredTitle": "Nothing here",
@@ -9254,7 +9256,8 @@
       "restored": "Restored to activity"
     },
     "swipe": {
-      "close": "Close"
+      "close": "Close",
+      "remove": "Remove"
     },
     "closeTab": {
       "activeTitle": "Stop and close this session?",
@@ -9266,11 +9269,24 @@
       "splitPaneNote": "Only this split terminal pane will be closed.",
       "pinnedNote": "This tab is pinned and will be unpinned and closed.",
       "pinnedRefused": "Couldn’t close a pinned tab.",
-      "alreadyClosed": "This session tab is already closed."
+      "alreadyClosed": "This session tab is already closed.",
+      "removeMissingTitle": "Remove missing session?",
+      "removeMissingMessage": "The tab or workspace for “{{title}}” no longer exists. Remove it from the activity list?",
+      "removeMissingConfirm": "Remove"
     },
     "workerOpen": {
       "neverStarted": "This worker failed before a session started.",
       "offline": "Reconnect its desktop to open this worker."
+    },
+    "removeModal": {
+      "title": "Remove from activity list?",
+      "clearedMessage": "Remove “{{title}}” from the activity list? It will no longer appear in the cleared list unless it receives new activity.",
+      "missingWorkspaceMessage": "The workspace for “{{title}}” no longer exists. Remove this entry from the activity list?",
+      "activeMessage": "Remove “{{title}}” from the activity list? It will stay hidden on this device unless it receives new activity.",
+      "clearAllTitle": "Clear all cleared items?",
+      "clearAllConfirm": "Clear all",
+      "clearAllMessageOne": "Remove 1 cleared item from the activity list? Idle and offline items will not be affected.",
+      "clearAllMessageMany": "Remove {{count}} cleared items from the activity list? Idle and offline items will not be affected."
     }
   }
 }

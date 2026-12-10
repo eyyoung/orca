@@ -202,13 +202,37 @@ describe('Bot Worker visibility, bots.chatTree merging, flat command model, and 
         activity: { listed: false }
       })
     })
+    const archivedSynthetic = makeEntry('bot-worker:dispatch:disp-arch-1', {
+      worktreeId: 'wt-archived',
+      dispatchId: 'disp-arch-1',
+      synthetic: true,
+      workerBot: { id: bot.id, name: bot.name, avatar: bot.avatar },
+      agent: makeAgent('bot-worker:dispatch:disp-arch-1', {
+        parentPaneKey: botHomePane,
+        state: 'done'
+      })
+    })
+    const archivedRelayedSynthetic = makeEntry('bot-worker:dispatch:disp-arch-relayed', {
+      worktreeId: 'wt-relayed-archived',
+      dispatchId: 'disp-arch-relayed',
+      synthetic: true,
+      executionHost: { id: 'runtime:linux-srv', label: 'Linux Server' },
+      workerBot: { id: bot.id, name: bot.name, avatar: bot.avatar },
+      agent: makeAgent('bot-worker:dispatch:disp-arch-relayed', {
+        parentPaneKey: botHomePane,
+        state: 'done'
+      })
+    })
 
     const worktreeInfo: Record<string, HostWorktreeInfo> = {
       mac: {
         hostId: 'mac',
         totalWorktrees: 4,
         activeCount: 3,
-        rows: [makeWorktreeRow('wt-w1', false), makeWorktreeRow('wt-archived', true)]
+        rows: [makeWorktreeRow('wt-w1', false), makeWorktreeRow('wt-archived', true)],
+        relayedRows: {
+          'runtime:linux-srv': [makeWorktreeRow('wt-relayed-archived', true)]
+        }
       }
     }
     const statusByRowKey = new Map<string, AgentSessionStatusSummary>([
@@ -217,7 +241,15 @@ describe('Bot Worker visibility, bots.chatTree merging, flat command model, and 
 
     const visible = filterVisibleActivityEntries({
       hostId: 'mac',
-      entries: [botHome, workerByParent, workerByOverlay, ordinaryClosedChat, archivedWorker],
+      entries: [
+        botHome,
+        workerByParent,
+        workerByOverlay,
+        ordinaryClosedChat,
+        archivedWorker,
+        archivedSynthetic,
+        archivedRelayedSynthetic
+      ],
       worktreeInfo,
       statusByRowKey,
       botIndex
@@ -680,17 +712,42 @@ describe('Bot Worker visibility, bots.chatTree merging, flat command model, and 
     expect(calls).toEqual([])
     expect(showToast).toHaveBeenCalledWith('This worker failed before a session started.')
 
-    // Unrecoverable locate failure surfaces toast without white navigation
+    // Unrecoverable locate failure surfaces toast without white navigation, and workspace-missing triggers immediate refresh
     failLocate = true
+    const refetchHostAgents = vi.fn(async () => {})
+    const missingClient: RpcClient = {
+      ...client,
+      sendRequest: vi.fn(async (method: string): Promise<RpcResponse> => {
+        if (method === 'orchestration.partyOpen') {
+          return {
+            id: 'req-missing-1',
+            ok: true,
+            result: {
+              location: { kind: 'chat', sessionId: 'sess-gone', worktreeId: 'wt-gone' }
+            }
+          }
+        }
+        if (method === 'agentSession.reveal') {
+          return {
+            id: 'req-missing-2',
+            ok: true,
+            result: { ok: false, refusal: { code: 'agent_session_workspace_removed' } }
+          }
+        }
+        return { id: 'req-err', ok: false, error: { code: 'unknown', message: 'unexpected' } }
+      })
+    }
     await openActivityRowSession({
       row: syntheticWorker,
       withPane: true,
-      clients: [{ hostId: 'mac', client }],
+      clients: [{ hostId: 'mac', client: missingClient }],
       openMobileSession,
       showToast,
+      refetchHostAgents,
       current: () => true
     })
     expect(openMobileSession).not.toHaveBeenCalled()
-    expect(showToast).toHaveBeenCalledTimes(2)
+    expect(showToast).toHaveBeenCalledWith('The worktree was deleted.')
+    expect(refetchHostAgents).toHaveBeenCalledWith('mac', 'runtime:wsl')
   })
 })

@@ -3,9 +3,11 @@ import { Pressable, Text, View } from 'react-native'
 import type { ActivityCommandCounts, ActivitySectionKind } from './activity-command-model'
 import { MobileHomeSectionHeading } from '../home/MobileHomeSectionHeading'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { radii, spacing, type } from '../theme/mobile-theme'
+import { pressedStyle, radii, spacing, type } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
+
+const CLEAR_ALL_HIT_SLOP = { top: 10, bottom: 10, left: 10, right: 10 } as const
 
 export function ActivitySectionHeader(props: {
   kind: ActivitySectionKind | 'collapsed'
@@ -18,6 +20,7 @@ export function ActivitySectionHeader(props: {
   offlineHostsCount: number
   onToggleCollapsed: () => void
   onClearDone?: () => void
+  onClearAllCleared?: () => void
 }) {
   const t = useMobileTranslation()
   const colors = useMobileColors()
@@ -42,6 +45,23 @@ export function ActivitySectionHeader(props: {
     } else if (props.counts.offline > 0) {
       parts.push(`${props.counts.offline} · ${t('agents.sections.offline', 'Offline')}`)
     }
+    const clearAllButton =
+      props.onClearAllCleared && props.counts.cleared > 0 ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('activity.collapsed.clearAll', 'Clear all')}
+          hitSlop={CLEAR_ALL_HIT_SLOP}
+          onPress={(event) => {
+            event.stopPropagation()
+            props.onClearAllCleared?.()
+          }}
+          style={({ pressed }) => pressed && pressedStyle}
+        >
+          <Text style={styles.clearAllText} numberOfLines={1}>
+            {t('activity.collapsed.clearAll', 'Clear all')}
+          </Text>
+        </Pressable>
+      ) : null
     const expandable = props.collapsedExpandable !== false
     if (!expandable) {
       return (
@@ -49,6 +69,7 @@ export function ActivitySectionHeader(props: {
           <Text style={styles.collapsedBarText} numberOfLines={1}>
             {parts.join(' · ')}
           </Text>
+          {clearAllButton}
         </View>
       )
     }
@@ -67,6 +88,7 @@ export function ActivitySectionHeader(props: {
         <Text style={styles.collapsedBarText} numberOfLines={1}>
           {parts.join(' · ')}
         </Text>
+        {clearAllButton}
       </Pressable>
     )
   }
@@ -104,5 +126,6 @@ const stylesSheet = themedStyleSheet((colors) => ({
     backgroundColor: colors.sheetGroup
   },
   collapsedBarPressed: { backgroundColor: colors.translucentFill },
-  collapsedBarText: { ...type.footnote, color: colors.textSecondary, flex: 1 }
+  collapsedBarText: { ...type.footnote, color: colors.textSecondary, flex: 1 },
+  clearAllText: { ...type.sectionHeader, color: colors.accentBlue }
 }))

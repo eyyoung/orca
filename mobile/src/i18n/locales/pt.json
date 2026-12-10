@@ -8746,10 +8746,12 @@
   },
   "activity": {
     "actions": {
-      "closeTab": "Fechar aba"
+      "closeTab": "Fechar aba",
+      "removeFromList": "Remover da lista"
     },
     "swipe": {
-      "close": "Fechar"
+      "close": "Fechar",
+      "remove": "Remover"
     },
     "closeTab": {
       "activeTitle": "Parar e fechar esta sessão?",
@@ -8761,11 +8763,27 @@
       "splitPaneNote": "Apenas este painel de terminal dividido será fechado.",
       "pinnedNote": "Esta aba está fixada e será desafixada e fechada.",
       "pinnedRefused": "Não foi possível fechar uma aba fixada.",
-      "alreadyClosed": "Esta aba de sessão já está fechada."
+      "alreadyClosed": "Esta aba de sessão já está fechada.",
+      "removeMissingTitle": "Remover sessão ausente?",
+      "removeMissingMessage": "A aba ou o workspace de “{{title}}” não existe mais. Removê-lo da lista de atividade?",
+      "removeMissingConfirm": "Remover"
     },
     "workerOpen": {
       "neverStarted": "Este worker falhou antes do início de uma sessão.",
       "offline": "Reconecte o computador para abrir este worker."
+    },
+    "collapsed": {
+      "clearAll": "Limpar tudo"
+    },
+    "removeModal": {
+      "title": "Remover da lista de atividade?",
+      "clearedMessage": "Remover “{{title}}” da lista de atividade? Ele não aparecerá mais na lista de itens limpos, a menos que receba nova atividade.",
+      "missingWorkspaceMessage": "O workspace de “{{title}}” não existe mais. Remover esta entrada da lista de atividade?",
+      "activeMessage": "Remover “{{title}}” da lista de atividade? Ele ficará oculto neste dispositivo até receber nova atividade.",
+      "clearAllTitle": "Remover todos os itens limpos?",
+      "clearAllConfirm": "Limpar tudo",
+      "clearAllMessageOne": "Remover 1 item limpo da lista de atividade? Itens ociosos e offline não serão afetados.",
+      "clearAllMessageMany": "Remover {{count}} itens limpos da lista de atividade? Itens ociosos e offline não serão afetados."
     }
   }
 }

@@ -8921,12 +8921,14 @@
   "activity": {
     "actions": {
       "restore": "恢复",
-      "closeTab": "关闭标签页"
+      "closeTab": "关闭标签页",
+      "removeFromList": "从列表移除"
     },
     "collapsed": {
       "idleCount": "{{count}} 个空闲会话",
       "clearedCount": "{{count}} 条已清理",
-      "offlineHosts": "{{count}} 台离线主机"
+      "offlineHosts": "{{count}} 台离线主机",
+      "clearAll": "清空已清理"
     },
     "empty": {
       "filteredTitle": "暂无此类会话",
@@ -8984,7 +8986,8 @@
       "restored": "已恢复到活动列表"
     },
     "swipe": {
-      "close": "关闭"
+      "close": "关闭",
+      "remove": "移除"
     },
     "closeTab": {
       "activeTitle": "停止并关闭此会话？",
@@ -8996,11 +8999,24 @@
       "splitPaneNote": "仅关闭当前分屏窗格。",
       "pinnedNote": "该标签页已固定，确认后将取消固定并关闭。",
       "pinnedRefused": "无法关闭已固定的标签页。",
-      "alreadyClosed": "该会话标签页已关闭。"
+      "alreadyClosed": "该会话标签页已关闭。",
+      "removeMissingTitle": "移除失效会话？",
+      "removeMissingMessage": "“{{title}}”对应的会话标签页或所属工作区已不存在，是否将其从活动列表移除？",
+      "removeMissingConfirm": "从列表移除"
     },
     "workerOpen": {
       "neverStarted": "该 Worker 在会话启动前就已失败。",
       "offline": "请重新连接对应桌面端以打开此 Worker。"
+    },
+    "removeModal": {
+      "title": "从活动列表移除？",
+      "clearedMessage": "确定将“{{title}}”从活动列表移除吗？移除后它将不再显示在已清理列表中，除非之后产生新动态。",
+      "missingWorkspaceMessage": "“{{title}}”所属的工作区已不存在，是否将其从活动列表移除？",
+      "activeMessage": "确定将“{{title}}”从活动列表移除吗？该会话仅会在此设备上隐藏，若后续产生新动态仍会重新显示。",
+      "clearAllTitle": "清空已清理条目？",
+      "clearAllConfirm": "清空",
+      "clearAllMessageOne": "将 1 条已清理条目从活动列表移除？空闲与离线条目不受影响。",
+      "clearAllMessageMany": "将 {{count}} 条已清理条目从活动列表移除？空闲与离线条目不受影响。"
     }
   }
 }

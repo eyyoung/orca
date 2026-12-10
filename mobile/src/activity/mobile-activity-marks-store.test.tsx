@@ -17,6 +17,7 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 }))
 
 const {
+  clearActivityRowsClearedMarks,
   clearManualUnreadMarks,
   getActivityMarksSnapshot,
   isRowClearedLocally,
@@ -30,6 +31,17 @@ const {
   resolveHybridUnread,
   restoreActivityRowsCleared
 } = await import('./mobile-activity-marks-store')
+const {
+  ACTIVITY_DISMISSED_TTL_MS,
+  dismissActivityRows,
+  getActivityDismissedSnapshot,
+  isRowDismissedLocally,
+  loadActivityDismissed,
+  pruneActivityDismissed,
+  resetActivityDismissedStoreForTests
+} = await import('./mobile-activity-dismissed-store')
+const { collectStaleClearedMarkKeys, STALE_CLEARED_GC_CONFIRM_MS, useStaleClearedMarksGc } =
+  await import('./use-stale-cleared-marks-gc')
 const { syncHostAcknowledgedReads } = await import('./use-host-acknowledged-reads')
 const { isWindowlessActivityError, useAgentActivityWrites } =
   await import('../agents/use-agent-activity-writes')
@@ -38,6 +50,7 @@ describe('Hybrid mobile activity marks store', () => {
   beforeEach(() => {
     storage.clear()
     resetActivityMarksStoreForTests()
+    resetActivityDismissedStoreForTests()
   })
 
   afterEach(() => {
@@ -232,5 +245,194 @@ describe('Hybrid mobile activity marks store', () => {
     await act(async () => {
       renderer.unmount()
     })
+  })
+
+  it('persists dismissedAt in an isolated AsyncStorage store, strips clearedAt, enforces 30d TTL + 500 LRU, and stays immune to readAt churn', async () => {
+    const baseNow = 10_000_000_000
+    markActivityRowsRead([{ key: 'desk:bot-worker-1', at: baseNow - 500 }], baseNow - 500)
+    markActivityRowsCleared([{ key: 'desk:bot-worker-1', at: baseNow - 100 }], baseNow)
+    expect(getActivityMarksSnapshot()['desk:bot-worker-1']?.clearedAt).toBe(baseNow)
+
+    // Normal Clear/Restore never touches dismissed store.
+    expect(getActivityDismissedSnapshot()).toEqual({})
+
+    // Dismiss writes isolated store, sets dismissedAt >= Math.max(at, now), and strips clearedAt while keeping readAt.
+    dismissActivityRows([{ key: 'desk:bot-worker-1', at: baseNow + 200 }], baseNow + 100)
+    expect(getActivityMarksSnapshot()['desk:bot-worker-1']?.clearedAt).toBeUndefined()
+    expect(getActivityMarksSnapshot()['desk:bot-worker-1']?.readAt).toBe(baseNow - 500)
+    const dismissedEntry = getActivityDismissedSnapshot()['desk:bot-worker-1']
+    expect(dismissedEntry?.dismissedAt).toBe(baseNow + 200)
+    expect(isRowDismissedLocally(dismissedEntry, baseNow + 200)).toBe(true)
+    expect(isRowDismissedLocally(dismissedEntry, baseNow + 201)).toBe(false)
+
+    // Flooding 600 readAt entries into marks store never evicts the dismissed entry.
+    const bulkReads = Array.from({ length: 600 }, (_, i) => ({
+      key: `desk:read-flood-${i}`,
+      at: baseNow + 1_000 + i
+    }))
+    markActivityRowsRead(bulkReads, baseNow + 2_000)
+    expect(Object.keys(getActivityMarksSnapshot())).toHaveLength(500)
+    expect(getActivityDismissedSnapshot()['desk:bot-worker-1']?.dismissedAt).toBe(baseNow + 200)
+
+    await vi.waitFor(() => {
+      expect(storage.get('orca:mobileActivityDismissed:v1')).toBeTruthy()
+    })
+
+    // Reload preserves dismissed entry within TTL and prunes entries expired past 30d TTL.
+    storage.set(
+      'orca:mobileActivityDismissed:v1',
+      JSON.stringify({
+        'desk:bot-worker-1': { dismissedAt: baseNow + 200, touchedAt: baseNow + 200 },
+        'desk:expired': {
+          dismissedAt: baseNow - ACTIVITY_DISMISSED_TTL_MS - 1_000,
+          touchedAt: baseNow - ACTIVITY_DISMISSED_TTL_MS - 1_000
+        }
+      })
+    )
+    resetActivityDismissedStoreForTests()
+    const reloaded = await loadActivityDismissed(baseNow + 500)
+    expect(reloaded['desk:bot-worker-1']?.dismissedAt).toBe(baseNow + 200)
+    expect(reloaded['desk:expired']).toBeUndefined()
+
+    // Dismissed store enforces its own 500-entry LRU cap.
+    const many: Record<string, { dismissedAt: number; touchedAt: number }> = {}
+    for (let i = 1; i <= 520; i += 1) {
+      many[`h:d-${i}`] = { dismissedAt: baseNow + i, touchedAt: baseNow + i }
+    }
+    const pruned = pruneActivityDismissed(many, baseNow + 600)
+    expect(Object.keys(pruned)).toHaveLength(500)
+    expect(pruned['h:d-1']).toBeUndefined()
+    expect(pruned['h:d-21']).toBeDefined()
+    expect(pruned['h:d-520']).toBeDefined()
+  })
+
+  it('safely GCs stale clearedAt marks only after continuous online observation and never while offline or on transient misses', async () => {
+    vi.useFakeTimers()
+    try {
+      const now = 50_000_000
+      markActivityRowsRead([{ key: 'mac:pane-deleted', at: now - 1_000 }], now - 1_000)
+      markActivityRowsCleared([{ key: 'mac:pane-deleted', at: now - 500 }], now)
+
+      const makeInput = (opts: {
+        connected: boolean
+        catalogUnavailable?: boolean
+        rows?: { worktreeId: string }[]
+      }) => {
+        const connectionState: 'connected' | 'disconnected' = opts.connected
+          ? 'connected'
+          : 'disconnected'
+        return {
+          hosts: [
+            {
+              id: 'mac',
+              name: 'Mac',
+              endpoint: 'https://example.invalid',
+              deviceToken: 'tok',
+              publicKeyB64: 'pub',
+              lastConnected: now
+            }
+          ],
+          hostStates: { mac: connectionState },
+          worktreeInfo: {
+            mac: {
+              hostId: 'mac',
+              totalWorktrees: opts.rows?.length ?? 0,
+              activeCount: 0,
+              ...(opts.catalogUnavailable ? { catalogUnavailable: true } : {}),
+              ...(opts.rows
+                ? {
+                    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: minimal catalog fixture for GC test.
+                    rows: opts.rows as never
+                  }
+                : {}),
+              agents: [
+                {
+                  worktreeId: 'wt-gone',
+                  workspaceName: 'gone',
+                  repo: 'orca',
+                  branch: 'main',
+                  agent: {
+                    paneKey: 'pane-deleted',
+                    parentPaneKey: null,
+                    state: 'done' as const,
+                    agentType: 'claude' as const,
+                    prompt: 'p',
+                    taskTitle: null,
+                    displayName: null,
+                    lastAssistantMessage: null,
+                    toolName: null,
+                    toolInput: null,
+                    interrupted: false,
+                    stateStartedAt: now - 500,
+                    updatedAt: now - 500
+                  }
+                }
+              ]
+            }
+          },
+          now,
+          marks: getActivityMarksSnapshot(),
+          statusByRowKey: new Map(),
+          lastMessageCache: new Map()
+        }
+      }
+
+      // Offline / catalogUnavailable / rows undefined never produce stale keys
+      expect(collectStaleClearedMarkKeys(makeInput({ connected: false, rows: [] }))).toEqual([])
+      expect(
+        collectStaleClearedMarkKeys(
+          makeInput({ connected: true, catalogUnavailable: true, rows: [] })
+        )
+      ).toEqual([])
+      expect(collectStaleClearedMarkKeys(makeInput({ connected: true }))).toEqual([])
+
+      // Online with live empty rows detects stale key
+      const candidates = collectStaleClearedMarkKeys(makeInput({ connected: true, rows: [] }))
+      expect(candidates).toEqual(['mac:pane-deleted'])
+
+      let keys = candidates
+      function GcHarness() {
+        useStaleClearedMarksGc(keys)
+        return null
+      }
+      let gcRenderer!: ReturnType<typeof create>
+      await act(async () => {
+        gcRenderer = create(<GcHarness />)
+      })
+
+      // Single-frame transient miss (worktree reappears before confirmation window) does NOT clear mark!
+      await act(async () => {
+        vi.advanceTimersByTime(STALE_CLEARED_GC_CONFIRM_MS - 1_000)
+      })
+      expect(getActivityMarksSnapshot()['mac:pane-deleted']?.clearedAt).toBe(now)
+
+      keys = []
+      await act(async () => {
+        gcRenderer.update(<GcHarness />)
+      })
+      await act(async () => {
+        vi.advanceTimersByTime(STALE_CLEARED_GC_CONFIRM_MS)
+      })
+      expect(getActivityMarksSnapshot()['mac:pane-deleted']?.clearedAt).toBe(now)
+
+      // Continuous online missing observation for full confirm window clears clearedAt while keeping readAt
+      keys = ['mac:pane-deleted']
+      await act(async () => {
+        gcRenderer.update(<GcHarness />)
+      })
+      await act(async () => {
+        vi.advanceTimersByTime(STALE_CLEARED_GC_CONFIRM_MS + 100)
+      })
+      expect(getActivityMarksSnapshot()['mac:pane-deleted']?.clearedAt).toBeUndefined()
+      expect(getActivityMarksSnapshot()['mac:pane-deleted']?.readAt).toBe(now - 1_000)
+
+      // Direct clearActivityRowsClearedMarks is safe and idempotent
+      clearActivityRowsClearedMarks(['mac:non-existent'])
+      await act(async () => {
+        gcRenderer.unmount()
+      })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

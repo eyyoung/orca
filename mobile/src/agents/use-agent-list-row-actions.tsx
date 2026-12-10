@@ -1,10 +1,12 @@
-import { ArrowUpRight, Copy, Eye, EyeOff, Folder, RotateCcw, X } from 'lucide-react-native'
+import { ArrowUpRight, Copy, Eye, EyeOff, Folder, RotateCcw, Trash2, X } from 'lucide-react-native'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert } from 'react-native'
 import type { ExecutionHostId } from '../../../src/shared/execution-host/execution-host'
 import type { ActivityBotIndex } from '../activity/activity-bot-index'
 import type { ActivityCommandRow } from '../activity/activity-command-model'
 import { openActivityRowSession } from '../activity/activity-worker-open'
+import { dismissActivityRows } from '../activity/mobile-activity-dismissed-store'
+import { useActivityRowRemove } from '../activity/use-activity-row-remove'
 import { useActivityTabClose } from '../activity/use-activity-tab-close'
 import { ActionSheetModal, type ActionSheetAction } from '../components/sheets/ActionSheetModal'
 import { TransientToast, useTransientToast } from '../components/feedback/TransientToast'
@@ -29,6 +31,8 @@ export type ActivityRowHandlers = Readonly<{
   onClear: (rows: readonly ActivityCommandRow[]) => void
   onRestore: (rows: readonly ActivityCommandRow[]) => void
   onCloseTab: (row: ActivityCommandRow) => void
+  onRemove: (row: ActivityCommandRow) => void
+  onRemoveCleared: (rows: readonly ActivityCommandRow[]) => void
 }>
 
 export type AgentListRowActionsExtras = Readonly<{
@@ -92,6 +96,7 @@ export function useAgentListRowActions(
     }
   }, [])
 
+  const refetchHostAgents = extras?.refetchHostAgents
   const open = useCallback(
     (row: ActivityCommandRow, withPane: boolean) => {
       const seq = openSeqRef.current + 1
@@ -102,18 +107,56 @@ export function useAgentListRowActions(
         clients: clientsRef.current,
         openMobileSession,
         showToast,
+        refetchHostAgents,
         current: () => mountedRef.current && openSeqRef.current === seq
       })
     },
-    [openMobileSession, showToast]
+    [openMobileSession, refetchHostAgents, showToast]
   )
+
+  const cancelPendingClears = useCallback((keys: ReadonlySet<string>) => {
+    const pending = pendingClearRef.current
+    if (!pending) {
+      return
+    }
+    const remaining = pending.rows.filter((row) => !keys.has(row.key))
+    if (remaining.length === 0) {
+      clearTimeout(pending.timer)
+      pendingClearRef.current = null
+    } else if (remaining.length !== pending.rows.length) {
+      pending.rows = remaining
+    }
+  }, [])
+
+  const handleDismissEntries = useCallback(
+    (entries: readonly { key: string; at: number }[]) => {
+      if (entries.length === 0) {
+        return
+      }
+      cancelPendingClears(new Set(entries.map((entry) => entry.key)))
+      dismissActivityRows(entries)
+    },
+    [cancelPendingClears]
+  )
+
+  const handleDismissRows = useCallback(
+    (rows: readonly ActivityCommandRow[]) => {
+      handleDismissEntries(rows.map((row) => ({ key: row.key, at: row.timeAt })))
+    },
+    [handleDismissEntries]
+  )
+
+  const { requestRemoveRow, requestRemoveClearedRows, removeModal } = useActivityRowRemove({
+    onDismissRows: handleDismissRows
+  })
 
   const { requestCloseTab, closeModal } = useActivityTabClose({
     clients,
     botIndex: extras?.botIndex,
-    refetchHostAgents: extras?.refetchHostAgents ?? NOOP_REFETCH,
+    refetchHostAgents: refetchHostAgents ?? NOOP_REFETCH,
     onAddPendingClosedKey: extras?.onAddPendingClosedKey ?? NOOP_PENDING,
     onRemovePendingClosedKey: extras?.onRemovePendingClosedKey ?? NOOP_PENDING,
+    onDismissMissingRow: (entry) => handleDismissEntries([entry]),
     showToast
   })
 
@@ -215,21 +258,11 @@ export function useAgentListRowActions(
       if (rows.length === 0) {
         return
       }
-      const restoredKeys = new Set(rows.map((row) => row.key))
-      const pending = pendingClearRef.current
-      if (pending) {
-        const remaining = pending.rows.filter((row) => !restoredKeys.has(row.key))
-        if (remaining.length === 0) {
-          clearTimeout(pending.timer)
-          pendingClearRef.current = null
-        } else if (remaining.length !== pending.rows.length) {
-          pending.rows = remaining
-        }
-      }
+      cancelPendingClears(new Set(rows.map((row) => row.key)))
       restoreClearedLocal(Object.fromEntries(rows.map((row) => [row.key, undefined])))
       showToast(t('activity.toast.restored', 'Restored to activity'))
     },
-    [restoreClearedLocal, showToast, t]
+    [cancelPendingClears, restoreClearedLocal, showToast, t]
   )
 
   const handlers = useMemo<ActivityRowHandlers>(
@@ -244,9 +277,20 @@ export function useAgentListRowActions(
       onSetRead: handleSetRead,
       onClear: handleClear,
       onRestore: handleRestore,
-      onCloseTab: requestCloseTab
+      onCloseTab: requestCloseTab,
+      onRemove: requestRemoveRow,
+      onRemoveCleared: requestRemoveClearedRows
     }),
-    [applyActivity, handleClear, handleRestore, handleSetRead, open, requestCloseTab]
+    [
+      applyActivity,
+      handleClear,
+      handleRestore,
+      handleSetRead,
+      open,
+      requestCloseTab,
+      requestRemoveClearedRows,
+      requestRemoveRow
+    ]
   )
 
   const title = target?.title
@@ -326,6 +370,18 @@ export function useAgentListRowActions(
             onPress: () => handlers.onCloseTab(row)
           }
         ]
+      : []),
+    ...(!row.offline && (row.locallyCleared || !row.canCloseTab)
+      ? [
+          {
+            id: 'remove-from-list',
+            label: t('activity.actions.removeFromList', 'Remove from list'),
+            icon: Trash2,
+            destructive: true,
+            closeBeforePress: true,
+            onPress: () => handlers.onRemove(row)
+          }
+        ]
       : [])
   ]
   const sheet = (
@@ -338,6 +394,7 @@ export function useAgentListRowActions(
         onClose={() => setTarget(null)}
       />
       {closeModal}
+      {removeModal}
       <TransientToast message={message} action={action} bottomInset={toastBottomInset} />
     </>
   )

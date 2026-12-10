@@ -11,11 +11,16 @@ import { buildActivityBotIndex } from './activity-bot-index'
 import type { ActivityCommandRow } from './activity-row-builder'
 import {
   buildActivityCloseConfirmCopy,
+  buildActivityCloseMissingConfirmCopy,
   buildActivityRowSwipeActions,
   canCloseActivityRowTab,
   matchActivityRowTab,
   parseActivitySessionTabsList
 } from './activity-tab-close'
+import {
+  buildActivityClearAllClearedConfirmCopy,
+  buildActivityRemoveConfirmCopy
+} from './activity-remove-copy'
 
 const NOW = 10_000_000
 
@@ -371,7 +376,8 @@ describe('Activity tab close eligibility and tab matching', () => {
       onSetRead: vi.fn(),
       onClear: vi.fn(),
       onRestore: vi.fn(),
-      onCloseTab: vi.fn()
+      onCloseTab: vi.fn(),
+      onRemove: vi.fn()
     }
 
     // Online closeable clearable row: red leading Close, trailing [Read/Unread, Clear]
@@ -403,19 +409,32 @@ describe('Activity tab close eligibility and tab matching', () => {
     }
     expect(workerSwipe.trailingSwipe.label).toBe('Unread')
 
-    // Locally cleared row has only Restore trailing
+    // Online locally cleared row has red leading Remove + blue trailing Restore
+    const onRemove = vi.fn()
     const clearedSwipe = buildActivityRowSwipeActions({
-      row: makeRow({ canCloseTab: false, locallyCleared: true }),
+      row: makeRow({ canCloseTab: false, locallyCleared: true, offline: false }),
       colors,
       t,
-      handlers
+      handlers: { ...handlers, onRemove }
     })
-    expect(clearedSwipe.leadingSwipe).toBeUndefined()
+    expect(clearedSwipe.leadingSwipe?.label).toBe('Remove')
+    expect(clearedSwipe.leadingSwipe?.background).toBe(colors.statusRed)
+    clearedSwipe.leadingSwipe?.onPress()
+    expect(onRemove).toHaveBeenCalledTimes(1)
     expect(Array.isArray(clearedSwipe.trailingSwipe)).toBe(false)
     if (!clearedSwipe.trailingSwipe || !('label' in clearedSwipe.trailingSwipe)) {
       throw new Error('Expected single Restore trailingSwipe action')
     }
     expect(clearedSwipe.trailingSwipe.label).toBe('Restore')
+
+    // Offline locally cleared row has no leadingSwipe
+    const offlineClearedSwipe = buildActivityRowSwipeActions({
+      row: makeRow({ offline: true, canCloseTab: false, locallyCleared: true }),
+      colors,
+      t,
+      handlers
+    })
+    expect(offlineClearedSwipe.leadingSwipe).toBeUndefined()
 
     // Offline row has neither
     const offlineSwipe = buildActivityRowSwipeActions({
@@ -426,5 +445,21 @@ describe('Activity tab close eligibility and tab matching', () => {
     })
     expect(offlineSwipe.leadingSwipe).toBeUndefined()
     expect(offlineSwipe.trailingSwipe).toBeUndefined()
+
+    // Removal confirm copies
+    expect(
+      buildActivityRemoveConfirmCopy({
+        title: 'Orphan',
+        locallyCleared: true,
+        worktreeMissing: true,
+        t
+      }).message
+    ).toContain('no longer exists')
+    expect(buildActivityClearAllClearedConfirmCopy({ count: 3, t }).message).toContain(
+      'Idle and offline'
+    )
+    expect(buildActivityCloseMissingConfirmCopy({ title: 'Gone', t }).title).toBe(
+      'Remove missing session?'
+    )
   })
 })

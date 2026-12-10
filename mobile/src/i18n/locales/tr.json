@@ -8983,10 +8983,12 @@
   },
   "activity": {
     "actions": {
-      "closeTab": "Sekmeyi kapat"
+      "closeTab": "Sekmeyi kapat",
+      "removeFromList": "Listeden kaldır"
     },
     "swipe": {
-      "close": "Kapat"
+      "close": "Kapat",
+      "remove": "Kaldır"
     },
     "closeTab": {
       "activeTitle": "Bu oturum durdurulup kapatılsın mı?",
@@ -8998,11 +9000,27 @@
       "splitPaneNote": "Yalnızca bu bölünmüş terminal bölmesi kapatılacaktır.",
       "pinnedNote": "Bu sekme sabitlenmiş durumda; sabitlemesi kaldırılıp kapatılacak.",
       "pinnedRefused": "Sabitlenmiş sekme kapatılamadı.",
-      "alreadyClosed": "Bu oturum sekmesi zaten kapalı."
+      "alreadyClosed": "Bu oturum sekmesi zaten kapalı.",
+      "removeMissingTitle": "Mevcut olmayan oturum kaldırılsın mı?",
+      "removeMissingMessage": "“{{title}}” için sekme veya çalışma alanı artık mevcut değil. Etkinlik listesinden kaldırılsın mı?",
+      "removeMissingConfirm": "Kaldır"
     },
     "workerOpen": {
       "neverStarted": "Bu çalışan, oturum başlamadan önce başarısız oldu.",
       "offline": "Bu çalışanı açmak için masaüstüne yeniden bağlanın."
+    },
+    "collapsed": {
+      "clearAll": "Tümünü temizle"
+    },
+    "removeModal": {
+      "title": "Etkinlik listesinden kaldırılsın mı?",
+      "clearedMessage": "“{{title}}” etkinlik listesinden kaldırılsın mı? Yeni bir etkinlik gelmedikçe temizlenenler listesinde tekrar görünmeyecektir.",
+      "missingWorkspaceMessage": "“{{title}}” için çalışma alanı artık mevcut değil. Bu öğe etkinlik listesinden kaldırılsın mı?",
+      "activeMessage": "“{{title}}” etkinlik listesinden kaldırılsın mı? Yeni bir etkinlik gelene kadar bu cihazda gizli kalacaktır.",
+      "clearAllTitle": "Temizlenen tüm öğeler kaldırılsın mı?",
+      "clearAllConfirm": "Tümünü temizle",
+      "clearAllMessageOne": "Temizlenen 1 öğe etkinlik listesinden kaldırılsın mı? Boşta ve çevrimdışı öğeler etkilenmez.",
+      "clearAllMessageMany": "Temizlenen {{count}} öğe etkinlik listesinden kaldırılsın mı? Boşta ve çevrimdışı öğeler etkilenmez."
     }
   }
 }

@@ -213,8 +213,10 @@ export function mergeBotChatTreeWorkersForHost(args: {
     }
     syntheticRowKeys.add(rowKey)
 
+    const fallbackHomeWorktreeId =
+      workerExecHostId === treeEntry.executionHostId ? treeEntry.homeWorktreeId : undefined
     const resolvedWorktreeId =
-      worker.worktreeId ?? worker.placedWorktreeId ?? treeEntry.homeWorktreeId ?? ''
+      worker.worktreeId ?? worker.placedWorktreeId ?? fallbackHomeWorktreeId ?? ''
     const meta = findCatalogMetadata(info, merged, workerExecHostId, resolvedWorktreeId)
     const executionHost = resolveExecutionHostInfo({
       hostId,

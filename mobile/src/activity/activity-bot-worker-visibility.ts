@@ -9,6 +9,8 @@ import {
   type ExecutionHostId
 } from '../../../src/shared/execution-host/execution-host'
 import type { RuntimeWorktreeAgentRow } from '../../../src/shared/worktree/catalog/runtime-worktree-contracts'
+import { folderWorkspaceKey } from '../../../src/shared/workspace/identity/workspace-scope'
+import { worktreeIdentityKey } from '../../../src/shared/worktree/id'
 import { agentListRowKey } from '../agents/agent-list-rows'
 import type { HomeAgentEntry, HostWorktreeInfo } from '../worktree/catalog/home-worktree-info'
 import { lookupActivityComputerBots, type ActivityBotIndex } from './activity-bot-index'
@@ -48,20 +50,36 @@ export function activityWorkerRowKey(
   return agentListRowKey(hostId, scoped)
 }
 
+function addArchivedKey(archived: Set<string>, execId: string, worktreeId: string): void {
+  if (!worktreeId) {
+    return
+  }
+  const identity = worktreeIdentityKey(worktreeId)
+  archived.add(`${execId}\n${identity}`)
+  if (worktreeId.startsWith('folder:')) {
+    const bare = worktreeId.slice('folder:'.length)
+    if (bare && !bare.includes('::')) {
+      archived.add(`${execId}\n${bare}`)
+    }
+  } else if (!worktreeId.includes('::') && !worktreeId.startsWith('worktree:')) {
+    archived.add(`${execId}\n${folderWorkspaceKey(worktreeId)}`)
+  }
+}
+
 function archivedWorktreeKeys(info: HostWorktreeInfo | undefined): Set<string> {
   const archived = new Set<string>()
-  if (!info) {
+  if (!info || info.catalogUnavailable) {
     return archived
   }
   for (const row of info.rows ?? []) {
     if (row.isArchived) {
-      archived.add(`${row.hostId ?? LOCAL_EXECUTION_HOST_ID}\n${row.worktreeId}`)
+      addArchivedKey(archived, row.hostId ?? LOCAL_EXECUTION_HOST_ID, row.worktreeId)
     }
   }
   for (const [execId, rows] of Object.entries(info.relayedRows ?? {})) {
     for (const row of rows) {
       if (row.isArchived) {
-        archived.add(`${execId}\n${row.worktreeId}`)
+        addArchivedKey(archived, execId, row.worktreeId)
       }
     }
   }
@@ -154,12 +172,12 @@ export function filterVisibleActivityEntries(args: {
     if (pendingClosedKeys?.has(rowKey)) {
       continue
     }
-    if (entry.agent.activity?.listed !== false) {
-      visible.push(entry)
+    const execId = entry.executionHost?.id ?? LOCAL_EXECUTION_HOST_ID
+    if (entry.worktreeId && archived.has(`${execId}\n${worktreeIdentityKey(entry.worktreeId)}`)) {
       continue
     }
-    const execId = entry.executionHost?.id ?? LOCAL_EXECUTION_HOST_ID
-    if (archived.has(`${execId}\n${entry.worktreeId}`)) {
+    if (entry.agent.activity?.listed !== false) {
+      visible.push(entry)
       continue
     }
     const resolved = resolveActivityEntryBot(botContext, hostId, entry)

@@ -8746,10 +8746,12 @@
   },
   "activity": {
     "actions": {
-      "closeTab": "Cerrar pestaña"
+      "closeTab": "Cerrar pestaña",
+      "removeFromList": "Quitar de la lista"
     },
     "swipe": {
-      "close": "Cerrar"
+      "close": "Cerrar",
+      "remove": "Quitar"
     },
     "closeTab": {
       "activeTitle": "¿Detener y cerrar esta sesión?",
@@ -8761,11 +8763,27 @@
       "splitPaneNote": "Solo se cerrará este panel de terminal dividido.",
       "pinnedNote": "Esta pestaña está fijada; se desfijará y se cerrará.",
       "pinnedRefused": "No se pudo cerrar una pestaña fijada.",
-      "alreadyClosed": "Esta pestaña de sesión ya está cerrada."
+      "alreadyClosed": "Esta pestaña de sesión ya está cerrada.",
+      "removeMissingTitle": "¿Quitar sesión inexistente?",
+      "removeMissingMessage": "La pestaña o el espacio de trabajo de «{{title}}» ya no existe. ¿Quitarlo de la lista de actividad?",
+      "removeMissingConfirm": "Quitar"
     },
     "workerOpen": {
       "neverStarted": "Este worker falló antes de que se iniciara una sesión.",
       "offline": "Vuelve a conectar su escritorio para abrir este worker."
+    },
+    "collapsed": {
+      "clearAll": "Vaciar todo"
+    },
+    "removeModal": {
+      "title": "¿Quitar de la lista de actividad?",
+      "clearedMessage": "¿Quitar «{{title}}» de la lista de actividad? No volverá a aparecer en la lista de elementos limpiados a menos que reciba nueva actividad.",
+      "missingWorkspaceMessage": "El espacio de trabajo de «{{title}}» ya no existe. ¿Quitar esta entrada de la lista de actividad?",
+      "activeMessage": "¿Quitar «{{title}}» de la lista de actividad? Seguirá oculta en este dispositivo hasta que reciba nueva actividad.",
+      "clearAllTitle": "¿Eliminar todos los elementos limpiados?",
+      "clearAllConfirm": "Vaciar todo",
+      "clearAllMessageOne": "¿Quitar 1 elemento limpiado de la lista de actividad? Los elementos inactivos y sin conexión no se verán afectados.",
+      "clearAllMessageMany": "¿Quitar {{count}} elementos limpiados de la lista de actividad? Los elementos inactivos y sin conexión no se verán afectados."
     }
   }
 }

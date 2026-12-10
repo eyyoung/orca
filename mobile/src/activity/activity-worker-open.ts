@@ -1,4 +1,5 @@
 import { chatPaneKeySessionId } from '../../../src/shared/agent-session/view/chat-pane-address'
+import type { ExecutionHostId } from '../../../src/shared/execution-host/execution-host'
 import { locateBotItemWorker } from '../bots/items/bot-item-worker-open'
 import { translate } from '../i18n/mobile-i18n'
 import type { MobileSessionRouteParams } from '../session/mobile-session-route'
@@ -27,9 +28,14 @@ export async function openActivityRowSession(args: {
   clients: readonly { hostId: string; client: RpcClient }[]
   openMobileSession: (params: MobileSessionRouteParams) => void
   showToast: (message: string, durationMs?: number) => void
+  refetchHostAgents?: (
+    hostId: string,
+    executionHostId?: ExecutionHostId,
+    cancelRefetch?: boolean
+  ) => Promise<void>
   current: () => boolean
 }): Promise<void> {
-  const { row, withPane, clients, openMobileSession, showToast, current } = args
+  const { row, withPane, clients, openMobileSession, showToast, refetchHostAgents, current } = args
   if (row.neverStarted) {
     showToast(
       translate('activity.workerOpen.neverStarted', 'This worker failed before a session started.')
@@ -53,6 +59,9 @@ export async function openActivityRowSession(args: {
     }
     if ('failure' in found) {
       const { reason, surface, workspaceKind } = found.failure
+      if (reason === 'workspace-missing') {
+        void refetchHostAgents?.(row.hostId, row.entry.executionHost?.id)
+      }
       showToast(mobileStructuredSessionOpenMessage(reason, row.title, surface, workspaceKind))
       return
     }

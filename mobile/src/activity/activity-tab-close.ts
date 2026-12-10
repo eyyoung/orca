@@ -1,4 +1,4 @@
-import { Eye, EyeOff, RotateCcw, X } from 'lucide-react-native'
+import { Eye, EyeOff, RotateCcw, Trash2, X } from 'lucide-react-native'
 import * as z from 'zod'
 import type { SwipeRowAction } from '../components/list/SwipeRowActions'
 import type { Translate } from '../i18n/mobile-i18n'
@@ -194,11 +194,28 @@ export function buildActivityCloseConfirmCopy(args: {
   return { title: heading, message: notes.join(' '), confirmLabel }
 }
 
+export function buildActivityCloseMissingConfirmCopy(args: {
+  title: string
+  t: Translate
+}): Readonly<{ title: string; message: string; confirmLabel: string }> {
+  const { title, t } = args
+  return {
+    title: t('activity.closeTab.removeMissingTitle', 'Remove missing session?'),
+    message: t(
+      'activity.closeTab.removeMissingMessage',
+      'The tab or workspace for “{{title}}” no longer exists. Remove it from the activity list?',
+      { title }
+    ),
+    confirmLabel: t('activity.closeTab.removeMissingConfirm', 'Remove')
+  }
+}
+
 export type ActivitySwipeHandlers = Readonly<{
   onSetRead: (rows: readonly ActivityCommandRow[], read: boolean) => void
   onClear: (rows: readonly ActivityCommandRow[]) => void
   onRestore: (rows: readonly ActivityCommandRow[]) => void
   onCloseTab: (row: ActivityCommandRow) => void
+  onRemove: (row: ActivityCommandRow) => void
 }>
 
 export function buildActivityRowSwipeActions(args: {
@@ -220,7 +237,16 @@ export function buildActivityRowSwipeActions(args: {
         foreground: colors.onStatusRed,
         onPress: () => handlers.onCloseTab(row)
       }
-    : undefined
+    : row.locallyCleared && !row.offline
+      ? {
+          label: t('activity.swipe.remove', 'Remove'),
+          accessibilityLabel: t('activity.actions.removeFromList', 'Remove from list'),
+          icon: Trash2,
+          background: colors.statusRed,
+          foreground: colors.onStatusRed,
+          onPress: () => handlers.onRemove(row)
+        }
+      : undefined
 
   let trailingSwipe: SwipeRowAction | readonly SwipeRowAction[] | undefined
   if (row.locallyCleared) {

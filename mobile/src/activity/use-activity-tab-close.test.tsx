@@ -2,9 +2,30 @@ import { createElement, type ReactNode } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+const storage = vi.hoisted(() => new Map<string, string>())
+
+vi.mock('@react-native-async-storage/async-storage', () => ({
+  default: {
+    getItem: vi.fn(async (key: string) => storage.get(key) ?? null),
+    setItem: vi.fn(async (key: string, value: string) => {
+      storage.set(key, value)
+    }),
+    removeItem: vi.fn(async (key: string) => {
+      storage.delete(key)
+    })
+  }
+}))
+
 vi.mock('react-native', () => ({
   Alert: { alert: vi.fn() },
-  Platform: { OS: 'ios' }
+  Platform: { OS: 'ios' },
+  Pressable: 'Pressable',
+  StyleSheet: {
+    create: (styles: unknown) => styles,
+    hairlineWidth: 1
+  },
+  Text: 'Text',
+  View: 'View'
 }))
 
 import type { RuntimeWorktreeAgentRow } from '../../../src/shared/worktree/catalog/runtime-worktree-contracts'
@@ -84,11 +105,19 @@ vi.mock('../components/feedback/TransientToast', () => ({
 
 const { useActivityTabClose } = await import('./use-activity-tab-close')
 const { useAgentListRowActions } = await import('../agents/use-agent-list-row-actions')
+const { ActivitySectionHeader } = await import('./ActivitySectionHeader')
+const { getActivityMarksSnapshot, markActivityRowsCleared, resetActivityMarksStoreForTests } =
+  await import('./mobile-activity-marks-store')
+const { getActivityDismissedSnapshot, resetActivityDismissedStoreForTests } =
+  await import('./mobile-activity-dismissed-store')
 
 let renderer: ReactTestRenderer | null = null
 
 beforeEach(() => {
   vi.clearAllMocks()
+  storage.clear()
+  resetActivityMarksStoreForTests()
+  resetActivityDismissedStoreForTests()
   modalSpy.confirmProps = null
   modalSpy.sheetProps = null
 })
@@ -345,15 +374,40 @@ describe('useActivityTabClose & long-press integration', () => {
     })
     expect(calls[1]?.params).toEqual({ worktree: 'id:wt-1', tabId: 'p1::l2', reason: 'user' })
 
-    // 2. Missing tab skips ConfirmModal, refreshes, shows toast
+    // 2. Missing tab (tabs: []) opens remove-missing ConfirmModal; cancel only refreshes without dismissing
     mode = 'missing'
     await act(async () => {
       api.requestCloseTab(splitRow)
       await flushAsync()
     })
-    expect(modalSpy.confirmProps?.visible).toBe(false)
+    expect(modalSpy.confirmProps?.visible).toBe(true)
+    expect(modalSpy.confirmProps?.title).toBe('Remove missing session?')
+    await act(async () => {
+      modalSpy.confirmProps?.onCancel()
+      await flushAsync()
+    })
     expect(refetchHostAgents).toHaveBeenCalledWith('mac', undefined)
-    expect(showToast).toHaveBeenCalledWith('This session tab is already closed.')
+    expect(getActivityDismissedSnapshot()[splitRow.key]).toBeUndefined()
+
+    // 2b. Confirming remove-missing writes dismissedAt, clears clearedAt, triggers medium haptic, and refreshes
+    markActivityRowsCleared([{ key: splitRow.key, at: splitRow.timeAt }], splitRow.timeAt)
+    refetchHostAgents.mockClear()
+    haptics.triggerMediumImpact.mockClear()
+    await act(async () => {
+      api.requestCloseTab(splitRow)
+      await flushAsync()
+    })
+    expect(modalSpy.confirmProps?.visible).toBe(true)
+    await act(async () => {
+      modalSpy.confirmProps?.onConfirm?.()
+      await flushAsync()
+    })
+    expect(haptics.triggerMediumImpact).toHaveBeenCalledTimes(1)
+    expect(getActivityDismissedSnapshot()[splitRow.key]?.dismissedAt).toBeGreaterThanOrEqual(
+      splitRow.timeAt
+    )
+    expect(getActivityMarksSnapshot()[splitRow.key]?.clearedAt).toBeUndefined()
+    expect(refetchHostAgents).toHaveBeenCalledWith('mac', undefined)
 
     // 3. Refused close restores row, triggers error haptic, shows pinned error toast
     mode = 'refused'
@@ -368,6 +422,45 @@ describe('useActivityTabClose & long-press integration', () => {
     expect(removePending).toHaveBeenCalledWith(splitRow.key)
     expect(haptics.triggerError).toHaveBeenCalledTimes(1)
     expect(showToast).toHaveBeenLastCalledWith('Couldn’t close a pinned tab.')
+  })
+
+  it('prompts remove-missing ConfirmModal when session.tabs.list returns worktree_not_found', async () => {
+    const refetchHostAgents = vi.fn(async () => {})
+    const { client } = makeFakeClient(async () => ({
+      id: 'req-wt-gone',
+      ok: false,
+      error: { code: 'worktree_not_found', message: 'Worktree removed' }
+    }))
+
+    let api!: ReturnType<typeof useActivityTabClose>
+    function Harness() {
+      api = useActivityTabClose({
+        clients: [{ hostId: 'mac', client }],
+        refetchHostAgents,
+        onAddPendingClosedKey: vi.fn(),
+        onRemovePendingClosedKey: vi.fn(),
+        showToast: vi.fn()
+      })
+      return api.closeModal
+    }
+
+    await act(async () => {
+      renderer = create(createElement(Harness))
+    })
+
+    const row = makeRow()
+    await act(async () => {
+      api.requestCloseTab(row)
+      await flushAsync()
+    })
+    expect(modalSpy.confirmProps?.visible).toBe(true)
+    expect(modalSpy.confirmProps?.title).toBe('Remove missing session?')
+    await act(async () => {
+      modalSpy.confirmProps?.onConfirm?.()
+      await flushAsync()
+    })
+    expect(getActivityDismissedSnapshot()[row.key]).toBeDefined()
+    expect(refetchHostAgents).toHaveBeenCalledWith('mac', undefined)
   })
 
   it('includes destructive Close tab with closeBeforePress: true only for close-eligible rows in ActionSheetModal', async () => {
@@ -409,7 +502,7 @@ describe('useActivityTabClose & long-press integration', () => {
       renderer = create(createElement(Harness))
     })
 
-    // Close-eligible row exposes destructive Close tab with closeBeforePress: true
+    // Close-eligible row exposes destructive Close tab and hides Remove from list
     await act(async () => {
       actionsResult.handlers.onLongPress(makeRow({ canCloseTab: true }))
     })
@@ -419,11 +512,111 @@ describe('useActivityTabClose & long-press integration', () => {
       destructive: true,
       closeBeforePress: true
     })
+    expect(modalSpy.sheetProps?.actions.some((item) => item.id === 'remove-from-list')).toBe(false)
 
-    // Worker / Bot Home row (canCloseTab: false) hides Close tab action
+    // Worker / Bot Home row (canCloseTab: false) hides Close tab and exposes destructive Remove from list
+    const workerRow = makeRow({ canCloseTab: false, botRole: 'worker', worktreeMissing: true })
     await act(async () => {
-      actionsResult.handlers.onLongPress(makeRow({ canCloseTab: false, botRole: 'worker' }))
+      actionsResult.handlers.onLongPress(workerRow)
     })
     expect(modalSpy.sheetProps?.actions.some((item) => item.id === 'close-tab')).toBe(false)
+    const removeAction = modalSpy.sheetProps?.actions.find((item) => item.id === 'remove-from-list')
+    expect(removeAction).toMatchObject({
+      id: 'remove-from-list',
+      destructive: true,
+      closeBeforePress: true
+    })
+
+    // Confirming Remove from list writes dismissedAt
+    await act(async () => {
+      removeAction?.onPress()
+    })
+    expect(modalSpy.confirmProps?.visible).toBe(true)
+    expect(modalSpy.confirmProps?.message).toContain('no longer exists')
+    await act(async () => {
+      modalSpy.confirmProps?.onConfirm?.()
+    })
+    expect(getActivityDismissedSnapshot()[workerRow.key]).toBeDefined()
+
+    // Offline row never exposes Remove from list
+    await act(async () => {
+      actionsResult.handlers.onLongPress(makeRow({ offline: true, canCloseTab: false }))
+    })
+    expect(modalSpy.sheetProps?.actions.some((item) => item.id === 'remove-from-list')).toBe(false)
+
+    // Batch Clear all cleared rows confirms and dismisses ONLY online locallyCleared rows (never idle or offline)
+    const clearedOnline = makeRow({
+      key: 'mac:cleared-1',
+      locallyCleared: true,
+      canCloseTab: false
+    })
+    const idleOnline = makeRow({
+      key: 'mac:idle-1',
+      locallyCleared: false,
+      canCloseTab: false,
+      dotState: 'idle'
+    })
+    const offlineRow = makeRow({
+      key: 'mac:offline-1',
+      locallyCleared: true,
+      offline: true,
+      canCloseTab: false
+    })
+    markActivityRowsCleared(
+      [{ key: clearedOnline.key, at: clearedOnline.timeAt }],
+      clearedOnline.timeAt
+    )
+    await act(async () => {
+      actionsResult.handlers.onRemoveCleared([clearedOnline, idleOnline, offlineRow])
+    })
+    expect(modalSpy.confirmProps?.visible).toBe(true)
+    expect(modalSpy.confirmProps?.message).toContain('Idle and offline')
+    await act(async () => {
+      modalSpy.confirmProps?.onConfirm?.()
+    })
+    expect(getActivityDismissedSnapshot()[clearedOnline.key]).toBeDefined()
+    expect(getActivityMarksSnapshot()[clearedOnline.key]?.clearedAt).toBeUndefined()
+    expect(getActivityDismissedSnapshot()[idleOnline.key]).toBeUndefined()
+    expect(getActivityDismissedSnapshot()[offlineRow.key]).toBeUndefined()
+  })
+
+  it('renders Clear all in ActivitySectionHeader collapsed bar and calls stopPropagation without toggling collapse', async () => {
+    const onToggleCollapsed = vi.fn()
+    const onClearAllCleared = vi.fn()
+    const stopPropagation = vi.fn()
+
+    await act(async () => {
+      renderer = create(
+        createElement(ActivitySectionHeader, {
+          kind: 'collapsed',
+          count: 3,
+          first: false,
+          collapsedOpen: false,
+          counts: {
+            all: 0,
+            needsYou: 0,
+            working: 0,
+            done: 0,
+            idle: 1,
+            cleared: 2,
+            offline: 1
+          },
+          offlineHostsCount: 0,
+          onToggleCollapsed,
+          onClearAllCleared
+        })
+      )
+    })
+
+    const clearAllButton = renderer?.root.find(
+      (node) => node.props.accessibilityLabel === 'Clear all'
+    )
+    expect(clearAllButton).toBeDefined()
+    await act(async () => {
+      clearAllButton?.props.onPress({ stopPropagation })
+    })
+    expect(stopPropagation).toHaveBeenCalledTimes(1)
+    expect(onClearAllCleared).toHaveBeenCalledTimes(1)
+    expect(onToggleCollapsed).not.toHaveBeenCalled()
   })
 })

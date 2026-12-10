@@ -257,6 +257,34 @@ export function clearManualUnreadMarks(keys: readonly string[]): void {
   }
 }
 
+/** Clears local `clearedAt` marks (e.g. on explicit dismiss or confirmed worktree deletion GC), keeping read/unread state intact. */
+export function clearActivityRowsClearedMarks(keys: readonly string[]): void {
+  if (keys.length === 0) {
+    return
+  }
+  let changed = false
+  const next: Record<string, MobileActivityMarkEntry> = { ...snapshot }
+  for (const key of keys) {
+    const prev = next[key]
+    if (!prev || prev.clearedAt === undefined) {
+      continue
+    }
+    changed = true
+    if (prev.readAt === undefined && prev.manualUnreadAt === undefined) {
+      delete next[key]
+    } else {
+      next[key] = {
+        ...(prev.readAt !== undefined ? { readAt: prev.readAt } : {}),
+        ...(prev.manualUnreadAt !== undefined ? { manualUnreadAt: prev.manualUnreadAt } : {}),
+        touchedAt: prev.touchedAt
+      }
+    }
+  }
+  if (changed) {
+    commit(next)
+  }
+}
+
 export function useActivityMarks(): MobileActivityMarksSnapshot {
   useEffect(() => {
     void loadActivityMarks()

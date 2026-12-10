@@ -12,22 +12,34 @@ import type { ActivityBotIndex } from './activity-bot-index'
 import type { ActivityCommandRow } from './activity-row-builder'
 import {
   buildActivityCloseConfirmCopy,
+  buildActivityCloseMissingConfirmCopy,
   canCloseActivityRowTab,
   matchActivityRowTab,
   parseActivitySessionTabsList
 } from './activity-tab-close'
+import { dismissActivityRows } from './mobile-activity-dismissed-store'
 
-type LockedCloseTarget = Readonly<{
-  rowKey: string
-  hostId: string
-  executionHostId?: ExecutionHostId
-  worktreeId: string
-  tabId: string
-  title: string
-  dotState: ActivityCommandRow['dotState']
-  isPinned: boolean
-  isSplitTerminalPane: boolean
-}>
+type ConfirmTarget =
+  | Readonly<{
+      kind: 'close-tab'
+      rowKey: string
+      hostId: string
+      executionHostId?: ExecutionHostId
+      worktreeId: string
+      tabId: string
+      title: string
+      dotState: ActivityCommandRow['dotState']
+      isPinned: boolean
+      isSplitTerminalPane: boolean
+    }>
+  | Readonly<{
+      kind: 'remove-missing'
+      rowKey: string
+      hostId: string
+      executionHostId?: ExecutionHostId
+      title: string
+      timeAt: number
+    }>
 
 export type UseActivityTabCloseArgs = Readonly<{
   clients: readonly { hostId: string; client: RpcClient }[]
@@ -39,6 +51,7 @@ export type UseActivityTabCloseArgs = Readonly<{
   ) => Promise<void>
   onAddPendingClosedKey: (rowKey: string) => void
   onRemovePendingClosedKey: (rowKey: string) => void
+  onDismissMissingRow?: (entry: { key: string; at: number }) => void
   showToast: (message: string, durationMs?: number) => void
 }>
 
@@ -65,12 +78,14 @@ export function useActivityTabClose(args: UseActivityTabCloseArgs) {
     refetchHostAgents,
     onAddPendingClosedKey,
     onRemovePendingClosedKey,
+    onDismissMissingRow,
     showToast
   } = args
   const t = useMobileTranslation()
-  const [confirmTarget, setConfirmTarget] = useState<LockedCloseTarget | null>(null)
+  const [confirmTarget, setConfirmTarget] = useState<ConfirmTarget | null>(null)
   const resolvingRef = useRef(false)
   const closingRef = useRef(false)
+  const handledInConfirmRef = useRef(false)
   const mountedRef = useRef(true)
   const requestSeqRef = useRef(0)
 
@@ -126,10 +141,19 @@ export function useActivityTabClose(args: UseActivityTabCloseArgs) {
             return
           }
           if (!reply.ok) {
-            triggerError()
             if (reply.error.code === 'worktree_not_found') {
-              void refetchHostAgents(row.hostId, executionHostId)
+              handledInConfirmRef.current = false
+              setConfirmTarget({
+                kind: 'remove-missing',
+                rowKey: row.key,
+                hostId: row.hostId,
+                ...(executionHostId ? { executionHostId } : {}),
+                title: row.title,
+                timeAt: row.timeAt
+              })
+              return
             }
+            triggerError()
             showToast(closeFailureMessage(reply.error.code))
             return
           }
@@ -141,11 +165,20 @@ export function useActivityTabClose(args: UseActivityTabCloseArgs) {
           }
           const matched = matchActivityRowTab(row, tabs)
           if (!matched) {
-            void refetchHostAgents(row.hostId, executionHostId)
-            showToast(closeFailureMessage('tab_not_found'))
+            handledInConfirmRef.current = false
+            setConfirmTarget({
+              kind: 'remove-missing',
+              rowKey: row.key,
+              hostId: row.hostId,
+              ...(executionHostId ? { executionHostId } : {}),
+              title: row.title,
+              timeAt: row.timeAt
+            })
             return
           }
+          handledInConfirmRef.current = false
           setConfirmTarget({
+            kind: 'close-tab',
             rowKey: row.key,
             hostId: row.hostId,
             ...(executionHostId ? { executionHostId } : {}),
@@ -170,14 +203,30 @@ export function useActivityTabClose(args: UseActivityTabCloseArgs) {
           }
         })
     },
-    [refetchHostAgents, resolveHostClient, showToast]
+    [resolveHostClient, showToast]
   )
 
   const handleConfirmClose = useCallback(() => {
     const locked = confirmTarget
-    if (!locked || closingRef.current) {
+    if (!locked) {
       return
     }
+    if (locked.kind === 'remove-missing') {
+      handledInConfirmRef.current = true
+      triggerMediumImpact()
+      setConfirmTarget(null)
+      if (onDismissMissingRow) {
+        onDismissMissingRow({ key: locked.rowKey, at: locked.timeAt })
+      } else {
+        dismissActivityRows([{ key: locked.rowKey, at: locked.timeAt }])
+      }
+      void refetchHostAgents(locked.hostId, locked.executionHostId)
+      return
+    }
+    if (closingRef.current) {
+      return
+    }
+    handledInConfirmRef.current = true
     triggerMediumImpact()
     closingRef.current = true
     setConfirmTarget(null)
@@ -216,7 +265,7 @@ export function useActivityTabClose(args: UseActivityTabCloseArgs) {
             : undefined
         onRemovePendingClosedKey(locked.rowKey)
         triggerError()
-        if (errorCode === 'tab_not_found') {
+        if (errorCode === 'tab_not_found' || errorCode === 'worktree_not_found') {
           void refetchHostAgents(locked.hostId, locked.executionHostId)
         }
         showToast(closeFailureMessage(errorCode))
@@ -235,20 +284,35 @@ export function useActivityTabClose(args: UseActivityTabCloseArgs) {
   }, [
     confirmTarget,
     onAddPendingClosedKey,
+    onDismissMissingRow,
     onRemovePendingClosedKey,
     refetchHostAgents,
     resolveHostClient,
     showToast
   ])
 
+  const handleCancelModal = useCallback(() => {
+    if (closingRef.current) {
+      return
+    }
+    const wasConfirmed = handledInConfirmRef.current
+    handledInConfirmRef.current = false
+    if (!wasConfirmed && confirmTarget?.kind === 'remove-missing') {
+      void refetchHostAgents(confirmTarget.hostId, confirmTarget.executionHostId)
+    }
+    setConfirmTarget(null)
+  }, [confirmTarget, refetchHostAgents])
+
   const copy = confirmTarget
-    ? buildActivityCloseConfirmCopy({
-        title: confirmTarget.title,
-        dotState: confirmTarget.dotState,
-        isPinned: confirmTarget.isPinned,
-        isSplitTerminalPane: confirmTarget.isSplitTerminalPane,
-        t
-      })
+    ? confirmTarget.kind === 'remove-missing'
+      ? buildActivityCloseMissingConfirmCopy({ title: confirmTarget.title, t })
+      : buildActivityCloseConfirmCopy({
+          title: confirmTarget.title,
+          dotState: confirmTarget.dotState,
+          isPinned: confirmTarget.isPinned,
+          isSplitTerminalPane: confirmTarget.isSplitTerminalPane,
+          t
+        })
     : null
 
   const closeModal = (
@@ -259,11 +323,7 @@ export function useActivityTabClose(args: UseActivityTabCloseArgs) {
       confirmLabel={copy?.confirmLabel}
       destructive
       onConfirm={handleConfirmClose}
-      onCancel={() => {
-        if (!closingRef.current) {
-          setConfirmTarget(null)
-        }
-      }}
+      onCancel={handleCancelModal}
     />
   )
 

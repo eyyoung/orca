@@ -8530,10 +8530,12 @@
   },
   "activity": {
     "actions": {
-      "closeTab": "關閉分頁"
+      "closeTab": "關閉分頁",
+      "removeFromList": "從列表移除"
     },
     "swipe": {
-      "close": "關閉"
+      "close": "關閉",
+      "remove": "移除"
     },
     "closeTab": {
       "activeTitle": "停止並關閉此工作階段？",
@@ -8545,11 +8547,27 @@
       "splitPaneNote": "僅關閉目前分割終端機窗格。",
       "pinnedNote": "此分頁已釘選，確認後將取消釘選並關閉。",
       "pinnedRefused": "無法關閉已釘選的分頁。",
-      "alreadyClosed": "此工作階段分頁已關閉。"
+      "alreadyClosed": "此工作階段分頁已關閉。",
+      "removeMissingTitle": "移除失效工作階段？",
+      "removeMissingMessage": "「{{title}}」對應的工作階段分頁或所屬工作區已不存在，是否將其從活動列表移除？",
+      "removeMissingConfirm": "從列表移除"
     },
     "workerOpen": {
       "neverStarted": "此 Worker 在工作階段啟動前即已失敗。",
       "offline": "請重新連線對應桌面端以開啟此 Worker。"
+    },
+    "collapsed": {
+      "clearAll": "清空已清理"
+    },
+    "removeModal": {
+      "title": "從活動列表移除？",
+      "clearedMessage": "確定要將「{{title}}」從活動列表移除嗎？移除後它將不再顯示於已清理列表中，除非之後產生新動態。",
+      "missingWorkspaceMessage": "「{{title}}」所屬的工作區已不存在，是否將其從活動列表移除？",
+      "activeMessage": "確定要將「{{title}}」從活動列表移除嗎？此工作階段僅會在此裝置上隱藏，若後續產生新動態仍會重新顯示。",
+      "clearAllTitle": "清空已清理項目？",
+      "clearAllConfirm": "清空",
+      "clearAllMessageOne": "將 1 個已清理項目從活動列表移除？閒置與離線項目不受影響。",
+      "clearAllMessageMany": "將 {{count}} 個已清理項目從活動列表移除？閒置與離線項目不受影響。"
     }
   }
 }

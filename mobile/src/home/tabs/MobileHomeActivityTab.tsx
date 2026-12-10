@@ -203,6 +203,10 @@ export function MobileHomeActivityTab(props: {
     () => allVisibleRows.filter((row) => row.clearable && !row.offline),
     [allVisibleRows]
   )
+  const clearedCollapsedRows = useMemo(
+    () => model.collapsedRows.filter((row) => row.locallyCleared && !row.offline),
+    [model.collapsedRows]
+  )
   const newSessionHandler = useMemo(() => {
     if (data.connectedHosts.length === 0) {
       return undefined
@@ -259,9 +263,15 @@ export function MobileHomeActivityTab(props: {
         onClearDone={
           section.clearRows ? () => handlers.onClear(section.clearRows ?? []) : undefined
         }
+        onClearAllCleared={
+          section.kind === 'collapsed' && clearedCollapsedRows.length > 0
+            ? () => handlers.onRemoveCleared(clearedCollapsedRows)
+            : undefined
+        }
       />
     ),
     [
+      clearedCollapsedRows,
       collapsedOpen,
       handlers,
       listSections,

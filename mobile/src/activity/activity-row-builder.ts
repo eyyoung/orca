@@ -1,62 +1,32 @@
 import type { AgentSessionStatusSummary } from '../../../src/shared/agent-session/agent-session-wire'
 import { chatPaneKey } from '../../../src/shared/agent-session/view/chat-pane-address'
 import { agentListTitle } from '../agents/agent-list-row-text'
-import {
-  agentListRowKey,
-  listedAgentVerdict,
-  type AgentActivityChange,
-  type AgentListRow
-} from '../agents/agent-list-rows'
-import type { HostProfile } from '../host-catalog/host-profile'
-import type { ConnectionState } from '../transport/connection/connection-state'
-import { agentRowTimeAt } from '../worktree/agent-lineage/agent-row-display'
+import { listedAgentVerdict, type AgentListRow } from '../agents/agent-list-rows'
 import {
   flattenAgentRowLineage,
   type AgentRowNode
 } from '../worktree/agent-lineage/agent-row-lineage'
-import type { HomeAgentEntry, HostWorktreeInfo } from '../worktree/catalog/home-worktree-info'
+import type { HomeAgentEntry } from '../worktree/catalog/home-worktree-info'
 import {
   createActivityBotResolutionContext,
   resolveActivityEntryBot,
-  type ActivityBotIndex,
   type ActivityBotResolutionContext,
   type ActivityBotRole,
   type ActivityRowBot
 } from './activity-bot-resolution'
-import {
-  extractAgentSessionId,
-  filterVisibleActivityEntries,
-  mergeBotChatTreeWorkersForHost,
-  type HomeBotChatTreeEntry
-} from './activity-bot-workers'
-import { canCloseActivityRowTab } from './activity-tab-close-policy'
-import {
-  isRowClearedLocally,
-  isSettledClearableState,
-  resolveHybridUnread,
-  type MobileActivityMarksSnapshot
-} from './activity-marks-rules'
+import { extractAgentSessionId } from './activity-bot-workers'
 import type { ActivityPartition } from './activity-rank-lock'
-import type { ActivityInterventionReason } from './activity-row-presentation'
 import {
-  classifyActivityPartition,
-  deriveOverlayStateAndReason
-} from './activity-state-classification'
+  activityRowKeyForEntry,
+  evaluateHostActivityEntries,
+  resolveHostMergedEntries,
+  type ActivityCommandInput
+} from './activity-row-evaluation'
+import type { ActivityInterventionReason } from './activity-row-presentation'
+import { classifyActivityPartition } from './activity-state-classification'
+import { canCloseActivityRowTab } from './activity-tab-close-policy'
 
-export type ActivityCommandInput = Readonly<{
-  hosts: readonly HostProfile[]
-  hostStates: Readonly<Record<string, ConnectionState>>
-  worktreeInfo: Readonly<Record<string, HostWorktreeInfo>>
-  now: number
-  pendingActivity?: Readonly<Record<string, AgentActivityChange>>
-  marks: MobileActivityMarksSnapshot
-  statusByRowKey: ReadonlyMap<string, AgentSessionStatusSummary>
-  lastMessageCache: ReadonlyMap<string, string>
-  botIndex?: ActivityBotIndex
-  botChatTrees?: readonly HomeBotChatTreeEntry[]
-  pendingClosedKeys?: ReadonlySet<string>
-  relayedLabels?: ReadonlyMap<string, string>
-}>
+export { activityRowKeyForEntry, resolveHostMergedEntries, type ActivityCommandInput }
 
 export type ActivityCommandRow = Readonly<
   Omit<AgentListRow, 'unread' | 'workers'> & {
@@ -64,6 +34,7 @@ export type ActivityCommandRow = Readonly<
     reason: ActivityInterventionReason
     stopping: boolean
     locallyCleared: boolean
+    worktreeMissing?: true
     overlay?: AgentSessionStatusSummary
     cachedLastMessage?: string
     bot?: ActivityRowBot
@@ -78,47 +49,18 @@ export type ActivityCommandRow = Readonly<
   }
 >
 
-function rowKeyOf(hostId: string, server: string | undefined, paneKey: string): string {
-  return agentListRowKey(hostId, server ? `${server}:${paneKey}` : paneKey)
-}
-
 export function buildHostCommandRows(
   input: ActivityCommandInput,
   hostId: string,
   sharedBotContext?: ActivityBotResolutionContext
 ): { roots: ActivityCommandRow[]; live: boolean } {
-  const info = input.worktreeInfo[hostId]
-  const connected = input.hostStates[hostId] === 'connected'
-  const liveAgents = connected && !info?.catalogUnavailable ? info?.agents : undefined
-  const live = liveAgents !== undefined
-  const rawEntries = liveAgents ?? info?.lastSeenAgents ?? info?.agents ?? []
   const botContext =
     sharedBotContext ?? createActivityBotResolutionContext(input.worktreeInfo, input.botIndex)
-  const mergedEntries = input.botChatTrees?.length
-    ? mergeBotChatTreeWorkersForHost({
-        hostId,
-        entries: rawEntries,
-        chatTrees: input.botChatTrees,
-        worktreeInfo: input.worktreeInfo,
-        hosts: input.hosts,
-        botIndex: input.botIndex,
-        now: input.now,
-        pendingClosedKeys: input.pendingClosedKeys,
-        relayedLabels: input.relayedLabels
-      })
-    : rawEntries
-  const entries = filterVisibleActivityEntries({
+  const { entries, evaluatedByKey, live, connected } = evaluateHostActivityEntries({
+    input,
     hostId,
-    entries: mergedEntries,
-    worktreeInfo: input.worktreeInfo,
-    statusByRowKey: input.statusByRowKey,
-    pendingClosedKeys: input.pendingClosedKeys,
-    botIndex: input.botIndex,
     botContext
   })
-  const entryByKey = new Map(
-    entries.map((entry) => [rowKeyOf(hostId, entry.executionHost?.id, entry.agent.paneKey), entry])
-  )
 
   const toRow = (
     node: AgentRowNode,
@@ -126,44 +68,32 @@ export function buildHostCommandRows(
     server: string | undefined,
     inheritedBot?: ActivityRowBot
   ): ActivityCommandRow | null => {
-    const key = rowKeyOf(hostId, server, node.row.paneKey)
-    const entry = entryByKey.get(key)
-    if (!entry) {
+    const key = activityRowKeyForEntry(hostId, server, node.row.paneKey)
+    const evaluated = evaluatedByKey.get(key)
+    if (!evaluated) {
       return null
     }
-    const { agent } = entry
-    const verdict = listedAgentVerdict(agent)
-    const liveVerdict = live && !server ? verdict : undefined
-    const sessionId = extractAgentSessionId(agent)
-    const canonicalChatKey = sessionId ? rowKeyOf(hostId, server, chatPaneKey(sessionId)) : null
-    const overlay = live
-      ? (input.statusByRowKey.get(key) ??
-        (canonicalChatKey ? input.statusByRowKey.get(canonicalChatKey) : undefined))
-      : undefined
-    const mark = input.marks[key]
-    const pending = input.pendingActivity?.[key]
-    const { dotState, reason, stopping } = deriveOverlayStateAndReason({
-      agent,
+    const {
+      entry,
       overlay,
-      verdictStatus: verdict?.status,
-      live,
-      now: input.now
-    })
-    const timeAt = overlay?.statusStartedAt ?? verdict?.sortAt ?? agentRowTimeAt(agent)
-    const pendingCleared = pending !== undefined && 'cleared' in pending
-    const locallyCleared = live && (pendingCleared || isRowClearedLocally(mark, timeAt, dotState))
-    const unread = !live
-      ? false
-      : pending !== undefined && 'unread' in pending
-        ? pending.unread
-        : resolveHybridUnread({ dotState, timeAt, serverUnread: liveVerdict?.unread, mark })
+      liveVerdict,
+      dotState,
+      reason,
+      stopping,
+      timeAt,
+      locallyCleared,
+      unread,
+      clearable,
+      worktreeMissing
+    } = evaluated
+    const { agent } = entry
+    const sessionId = extractAgentSessionId(agent)
+    const canonicalChatKey = sessionId
+      ? activityRowKeyForEntry(hostId, server, chatPaneKey(sessionId))
+      : null
     const title =
-      overlay?.conversationName?.trim() || verdict?.title.trim() || agentListTitle(agent)
+      overlay?.conversationName?.trim() || liveVerdict?.title.trim() || agentListTitle(agent)
     const forked = agent.conversationForked === true && title === agent.conversationName?.trim()
-    const clearable =
-      live &&
-      !locallyCleared &&
-      (liveVerdict?.clearable === true || isSettledClearableState(dotState))
     const { naturalPartition, naturalSubRank } = classifyActivityPartition({
       dotState,
       reason,
@@ -214,6 +144,7 @@ export function buildHostCommandRows(
       reason,
       stopping,
       locallyCleared,
+      ...(worktreeMissing ? { worktreeMissing: true } : {}),
       ...(overlay ? { overlay } : {}),
       ...(cachedLastMessage ? { cachedLastMessage } : {}),
       ...(bot && botRole ? { bot, botRole } : {}),

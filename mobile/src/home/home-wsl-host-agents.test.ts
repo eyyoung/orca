@@ -273,4 +273,60 @@ describe('Home relayed host agents', () => {
     expect(relayedRow?.botRole).toBe('home')
     expect(relayedRow?.canCloseTab).toBe(false)
   })
+
+  it('distinguishes empty live relayed catalog ([]) from unready/failed/offline relayed reads (undefined)', () => {
+    const picks = [
+      { desktopHostId: 'desk', host: wslHost, supportsDeltas: true, supportsRowChanges: true },
+      {
+        desktopHostId: 'desk',
+        host: sshLinuxHost,
+        supportsDeltas: true,
+        supportsRowChanges: true
+      }
+    ]
+
+    // 1. Live desktop + empty array [] on WSL vs undefined on Linux -> [] is preserved while undefined stays absent
+    const emptyVsUnloaded = withRelayedHostAgents(
+      { desk: desktop([]) },
+      picks,
+      [[], undefined],
+      undefined,
+      [true, false]
+    )
+    expect(emptyVsUnloaded.desk?.relayedRows).toEqual({ 'runtime:wsl': [] })
+    expect(emptyVsUnloaded.desk?.relayedRows?.['runtime:linux-dev']).toBeUndefined()
+
+    // 2. Live desktop + failed row catalog (catalogAvailable = false) omits relayedRows even when stale rows exist
+    const failedRead = withRelayedHostAgents(
+      { desk: desktop([]) },
+      picks,
+      [[row('runtime:wsl', 'stale-wt')], []],
+      undefined,
+      [false, false]
+    )
+    expect(failedRead.desk?.relayedRows).toBeUndefined()
+
+    // 3. Offline desktop (agents === undefined) or catalogUnavailable omits relayedRows
+    const offlineDesk = withRelayedHostAgents(
+      { desk: { hostId: 'desk', totalWorktrees: 0, activeCount: 0 } },
+      picks,
+      [[], [row('runtime:linux-dev', 'linux-wt')]]
+    )
+    expect(offlineDesk.desk?.relayedRows).toBeUndefined()
+
+    const unavailableDesk = withRelayedHostAgents(
+      {
+        desk: {
+          hostId: 'desk',
+          totalWorktrees: 0,
+          activeCount: 0,
+          agents: [],
+          catalogUnavailable: true
+        }
+      },
+      picks,
+      [[], []]
+    )
+    expect(unavailableDesk.desk?.relayedRows).toBeUndefined()
+  })
 })

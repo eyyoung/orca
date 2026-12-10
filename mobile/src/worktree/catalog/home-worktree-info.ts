@@ -75,7 +75,7 @@ export type HostWorktreeInfo = {
   agents?: readonly HomeAgentEntry[]
   /** This connection's rows and folder records from its latest list read, for its bots' workers. */
   rows?: readonly Worktree[]
-  /** Relayed sub-hosts' rows keyed by executionHostId, for multi-hop worker lineage resolution. */
+  /** Relayed sub-hosts' rows keyed by executionHostId when live in this connection, for lineage and survival checks. */
   relayedRows?: Readonly<Record<string, readonly Worktree[]>>
   workspaceLineage?: Readonly<Record<string, WorkspaceLineage>>
   /** This connection's unread rows, by worktree id. */

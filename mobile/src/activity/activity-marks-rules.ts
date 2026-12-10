@@ -1,6 +1,8 @@
 import type { AgentListStatus } from '../../../src/shared/agent-status/presentation/agent-list-status'
 
 export const MAX_ACTIVITY_MARKS = 500
+export const MAX_ACTIVITY_DISMISSED = 500
+export const ACTIVITY_DISMISSED_TTL_MS = 30 * 24 * 60 * 60 * 1000
 
 export type MobileActivityMarkEntry = Readonly<{
   readAt?: number
@@ -10,6 +12,13 @@ export type MobileActivityMarkEntry = Readonly<{
 }>
 
 export type MobileActivityMarksSnapshot = Readonly<Record<string, MobileActivityMarkEntry>>
+
+export type MobileActivityDismissedEntry = Readonly<{
+  dismissedAt: number
+  touchedAt: number
+}>
+
+export type MobileActivityDismissedSnapshot = Readonly<Record<string, MobileActivityDismissedEntry>>
 
 const SETTLED_CLEARABLE_STATES: ReadonlySet<AgentListStatus> = new Set([
   'done',
@@ -143,4 +152,56 @@ export function resolveHybridUnread(args: {
     return false
   }
   return NOTIFIABLE_STATES.has(dotState)
+}
+
+export function sanitizeActivityDismissedEntry(raw: unknown): MobileActivityDismissedEntry | null {
+  if (!raw || typeof raw !== 'object') {
+    return null
+  }
+  const dismissedAt =
+    'dismissedAt' in raw && isFiniteNonNegative(raw.dismissedAt) ? raw.dismissedAt : undefined
+  if (dismissedAt === undefined) {
+    return null
+  }
+  const touchedAt =
+    'touchedAt' in raw && isFiniteNonNegative(raw.touchedAt) ? raw.touchedAt : dismissedAt
+  return { dismissedAt, touchedAt }
+}
+
+/** Drops expired tombstones past TTL and keeps at most `limit` most recently touched entries. */
+export function pruneActivityDismissed(
+  dismissed: MobileActivityDismissedSnapshot,
+  now = Date.now(),
+  limit = MAX_ACTIVITY_DISMISSED,
+  ttlMs = ACTIVITY_DISMISSED_TTL_MS
+): MobileActivityDismissedSnapshot {
+  const cutoff = now - ttlMs
+  const active = Object.entries(dismissed).filter(([, entry]) => entry.touchedAt >= cutoff)
+  if (active.length <= limit && active.length === Object.keys(dismissed).length) {
+    return dismissed
+  }
+  if (active.length > limit) {
+    active.sort((a, b) => b[1].touchedAt - a[1].touchedAt || (a[0] < b[0] ? -1 : 1))
+  }
+  return Object.fromEntries(active.slice(0, limit))
+}
+
+export function mergeActivityDismissedEntry(
+  disk: MobileActivityDismissedEntry,
+  live: MobileActivityDismissedEntry | undefined
+): MobileActivityDismissedEntry {
+  if (!live) {
+    return disk
+  }
+  return {
+    dismissedAt: Math.max(disk.dismissedAt, live.dismissedAt),
+    touchedAt: Math.max(disk.touchedAt, live.touchedAt)
+  }
+}
+
+export function isRowDismissedLocally(
+  dismissed: MobileActivityDismissedEntry | undefined,
+  timeAt: number
+): boolean {
+  return dismissed !== undefined && timeAt <= dismissed.dismissedAt
 }

@@ -1,5 +1,9 @@
 // Relayed sub-hosts' agents on Home (SSH, remote Linux orcad, WSL), listed under their relaying
 // desktop, deduplicated by installationId against direct pairings and other relaying desktops.
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  type ExecutionHostId
+} from '../../../src/shared/execution-host/execution-host'
 import type { MobileRelayHost } from '../../../src/shared/remote-runtime/relay/mobile-relay-hosts-contract'
 import { lookupActivityComputerBots, type ActivityBotIndex } from '../activity/activity-bot-index'
 import {
@@ -150,7 +154,8 @@ export function withRelayedHostAgents(
   worktreeInfo: Readonly<Record<string, HostWorktreeInfo>>,
   picks: readonly HomeRelayedHostPick[],
   rows: readonly (readonly Worktree[] | undefined)[],
-  botIndex?: ActivityBotIndex
+  botIndex?: ActivityBotIndex,
+  catalogAvailable?: readonly boolean[]
 ): Readonly<Record<string, HostWorktreeInfo>> {
   const added = new Map<string, HomeAgentEntry[]>()
   const addedRelayedRows = new Map<string, Record<string, readonly Worktree[]>>()
@@ -172,7 +177,14 @@ export function withRelayedHostAgents(
       agents.push(...entries)
       added.set(desktopHostId, agents)
     }
-    if (info?.agents && hostRows?.length) {
+    const rowCatalogReady = catalogAvailable ? catalogAvailable[at] === true : true
+    // Preserve empty arrays (`[]`) when the live relayed host read succeeded so callers distinguish empty from offline/unavailable.
+    if (
+      info?.agents !== undefined &&
+      !info.catalogUnavailable &&
+      hostRows !== undefined &&
+      rowCatalogReady
+    ) {
       const byExec = addedRelayedRows.get(desktopHostId) ?? {}
       byExec[host.hostId] = hostRows
       addedRelayedRows.set(desktopHostId, byExec)
@@ -262,4 +274,26 @@ export function withRelayedHostBotAttribution(
     }
   }
   return changed ? next : worktreeInfo
+}
+
+export function buildRelayedHostLabels(
+  relayedPicks: readonly HomeRelayedHostPick[],
+  computers: readonly {
+    key: string
+    pairedHostId: string
+    executionHost: ExecutionHostId
+  }[],
+  labels: ReadonlyMap<string, string>
+): Map<string, string> {
+  const map = new Map<string, string>()
+  for (const pick of relayedPicks) {
+    map.set(`${pick.desktopHostId}\n${pick.host.hostId}`, pick.host.label)
+  }
+  for (const computer of computers) {
+    const label = labels.get(computer.key)
+    if (computer.executionHost !== LOCAL_EXECUTION_HOST_ID && label) {
+      map.set(`${computer.pairedHostId}\n${computer.executionHost}`, label)
+    }
+  }
+  return map
 }

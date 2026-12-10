@@ -8516,10 +8516,12 @@
   },
   "activity": {
     "actions": {
-      "closeTab": "タブを閉じる"
+      "closeTab": "タブを閉じる",
+      "removeFromList": "リストから削除"
     },
     "swipe": {
-      "close": "閉じる"
+      "close": "閉じる",
+      "remove": "削除"
     },
     "closeTab": {
       "activeTitle": "このセッションを停止して閉じますか？",
@@ -8531,11 +8533,27 @@
       "splitPaneNote": "この分割されたターミナルペインのみが閉じられます。",
       "pinnedNote": "このタブは固定されています。固定を解除して閉じます。",
       "pinnedRefused": "固定されたタブを閉じられませんでした。",
-      "alreadyClosed": "このセッションタブはすでに閉じられています。"
+      "alreadyClosed": "このセッションタブはすでに閉じられています。",
+      "removeMissingTitle": "存在しないセッションを削除しますか？",
+      "removeMissingMessage": "「{{title}}」のタブまたはワークスペースはもう存在しません。アクティビティリストから削除しますか？",
+      "removeMissingConfirm": "削除"
     },
     "workerOpen": {
       "neverStarted": "このワーカーはセッション開始前に失敗しました。",
       "offline": "このワーカーを開くにはデスクトップに再接続してください。"
+    },
+    "collapsed": {
+      "clearAll": "すべて消去"
+    },
+    "removeModal": {
+      "title": "アクティビティリストから削除しますか？",
+      "clearedMessage": "「{{title}}」をアクティビティリストから削除しますか？新しいアクティビティが発生しない限り、クリア済みリストには再表示されません。",
+      "missingWorkspaceMessage": "「{{title}}」のワークスペースはもう存在しません。この項目をアクティビティリストから削除しますか？",
+      "activeMessage": "「{{title}}」をアクティビティリストから削除しますか？新しいアクティビティが発生するまでこの端末では非表示になります。",
+      "clearAllTitle": "クリア済みの項目をすべて消去しますか？",
+      "clearAllConfirm": "すべて消去",
+      "clearAllMessageOne": "クリア済みの項目 1 件をアクティビティリストから削除しますか？待機中およびオフラインの項目には影響しません。",
+      "clearAllMessageMany": "クリア済みの項目 {{count}} 件をアクティビティリストから削除しますか？待機中およびオフラインの項目には影響しません。"
     }
   }
 }

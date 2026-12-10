@@ -140,16 +140,25 @@ function useHomeRelayedAgents(
     (results: QueryObserverResult<readonly Worktree[]>[]) =>
       picks.map((pick, at) => {
         const result = results[at]
-        return result?.data && isLive(pick.desktopHostId, result.dataUpdatedAt)
-          ? result.data
-          : undefined
+        const live = result?.data !== undefined && isLive(pick.desktopHostId, result.dataUpdatedAt)
+        return {
+          rows: live ? result.data : undefined,
+          catalogAvailable: live && !result.isError
+        }
       }),
     [picks, isLive]
   )
-  const rows = useQueries({ queries: rowQueries, combine: combineRows, subscribed })
+  const rowStates = useQueries({ queries: rowQueries, combine: combineRows, subscribed })
   const mergedWorktreeInfo = useMemo(
-    () => withRelayedHostAgents(worktreeInfo, picks, rows),
-    [worktreeInfo, picks, rows]
+    () =>
+      withRelayedHostAgents(
+        worktreeInfo,
+        picks,
+        rowStates.map((state) => state.rows),
+        undefined,
+        rowStates.map((state) => state.catalogAvailable)
+      ),
+    [worktreeInfo, picks, rowStates]
   )
   return useMemo(
     () => ({

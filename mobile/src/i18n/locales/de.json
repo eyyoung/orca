@@ -8554,10 +8554,12 @@
   },
   "activity": {
     "actions": {
-      "closeTab": "Tab schließen"
+      "closeTab": "Tab schließen",
+      "removeFromList": "Aus Liste entfernen"
     },
     "swipe": {
-      "close": "Schließen"
+      "close": "Schließen",
+      "remove": "Entfernen"
     },
     "closeTab": {
       "activeTitle": "Diese Sitzung stoppen und schließen?",
@@ -8569,11 +8571,27 @@
       "splitPaneNote": "Nur dieser geteilte Terminalbereich wird geschlossen.",
       "pinnedNote": "Dieser Tab ist angeheftet und wird gelöst und geschlossen.",
       "pinnedRefused": "Ein angehefteter Tab konnte nicht geschlossen werden.",
-      "alreadyClosed": "Dieser Sitzungs-Tab ist bereits geschlossen."
+      "alreadyClosed": "Dieser Sitzungs-Tab ist bereits geschlossen.",
+      "removeMissingTitle": "Fehlende Sitzung entfernen?",
+      "removeMissingMessage": "Der Tab oder Arbeitsbereich für „{{title}}“ existiert nicht mehr. Aus der Aktivitätsliste entfernen?",
+      "removeMissingConfirm": "Entfernen"
     },
     "workerOpen": {
       "neverStarted": "Dieser Worker ist fehlgeschlagen, bevor eine Sitzung gestartet wurde.",
       "offline": "Verbinde den Desktop erneut, um diesen Worker zu öffnen."
+    },
+    "collapsed": {
+      "clearAll": "Alle leeren"
+    },
+    "removeModal": {
+      "title": "Aus der Aktivitätsliste entfernen?",
+      "clearedMessage": "„{{title}}“ aus der Aktivitätsliste entfernen? Der Eintrag erscheint erst wieder bei neuer Aktivität in der Liste der geleerten Einträge.",
+      "missingWorkspaceMessage": "Der Arbeitsbereich für „{{title}}“ existiert nicht mehr. Diesen Eintrag aus der Aktivitätsliste entfernen?",
+      "activeMessage": "„{{title}}“ aus der Aktivitätsliste entfernen? Der Eintrag bleibt auf diesem Gerät ausgeblendet, bis neue Aktivität eintrifft.",
+      "clearAllTitle": "Alle geleerten Einträge entfernen?",
+      "clearAllConfirm": "Alle leeren",
+      "clearAllMessageOne": "1 geleerten Eintrag aus der Aktivitätsliste entfernen? Inaktive und Offline-Einträge bleiben unverändert.",
+      "clearAllMessageMany": "{{count}} geleerte Einträge aus der Aktivitätsliste entfernen? Inaktive und Offline-Einträge bleiben unverändert."
     }
   }
 }
