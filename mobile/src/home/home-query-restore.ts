@@ -3,6 +3,8 @@ import type { QueryClient } from '@tanstack/react-query'
 import * as z from 'zod'
 import {
   HOST_LIST_TARGET,
+  hostRepoCatalogKey,
+  hostRepoCatalogQuery,
   homeWorktreeCountsKey,
   NO_HOST_LIST_INPUT
 } from '../host-screen/catalog/host-list-queries'
@@ -107,6 +109,7 @@ export async function restoreHomeQueries(
           [
             persistedHostQueryKey(homeStatsQuery, homeStatsKey(hostId)),
             persistedHostQueryKey(homeWorktreeCountsQuery, homeWorktreeCountsKey(hostId)),
+            persistedHostQueryKey(hostRepoCatalogQuery, hostRepoCatalogKey(hostId)),
             // Stored for the Accounts page; read here so Home's own observer doesn't read it alone.
             persistedHostQueryKey(accountsSnapshotFamily, accountsSnapshotKey(hostId))
           ].filter((key) => key !== null)

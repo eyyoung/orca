@@ -2631,11 +2631,6 @@
       "openComputerAccountsHint": "Abre las cuentas de este escritorio"
     },
     "bots": {
-      "noBotsTitle": "Aún no hay bots",
-      "offOneBody": "Para activarlos, abre Orca en {{host}} y ve a Ajustes › Bots › Activar bots.",
-      "offServerBody": "Para activarlos, abre Orca en {{desktop}} y ve a Ajustes › Bots › Activar bots en {{host}}.",
-      "offManyTitle": "Los bots están desactivados en tus equipos",
-      "offManyBody": "Para activarlos, abre Orca en cada equipo y ve a Ajustes › Bots › Activar bots.",
       "waits": {
         "questions_one": "{{count}} pregunta",
         "questions_many": "{{count}} preguntas",
@@ -2650,12 +2645,6 @@
         "items_many": "{{count}} elementos",
         "items_other": "{{count}} elementos"
       },
-      "pairComputer": "Empareja un equipo para ver aquí sus bots.",
-      "needsNewerOrca": "Los bots necesitan una versión más reciente.",
-      "search": "Buscar bots",
-      "filterNeedsYou": "Solo los que te necesitan",
-      "filterPaused": "En pausa",
-      "filterPausedLabel": "Mostrar bots en pausa",
       "clearSearchAndFilters": "Borrar búsqueda y filtros",
       "newGroupOn": "Nuevo grupo en",
       "new": "Nuevo bot o grupo"
@@ -6411,11 +6400,6 @@
       "failed": "No se pudo actualizar la lista de agentes."
     },
     "filterSheet": {
-      "title": "Filtrar",
-      "activeLabel": "Filtrar, filtros activos: {{count}}",
-      "reset": "Restablecer",
-      "done": "Listo",
-      "show": "Mostrar",
       "workers": "Workers"
     }
   },

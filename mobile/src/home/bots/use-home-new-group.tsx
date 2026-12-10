@@ -87,6 +87,8 @@ export function useHomeNewGroup(input: {
   hostStates: Readonly<Record<string, ConnectionState>>
   clientOf: (hostId: string) => RpcClient | null
   router: ReturnType<typeof useRouter>
+  /** Preselects a host when a caller already narrowed the list to one host. */
+  preferredComputerKey?: string
   /** The Bots tab is showing; leaving it drops a roster read still on its way. */
   active: boolean
 }): { available: boolean; start: () => void; sheets: ReactNode } {
@@ -132,7 +134,12 @@ export function useHomeNewGroup(input: {
     })
   }
   const start = () => {
-    if (candidates.length === 1 && candidates[0]) {
+    const preferred = input.preferredComputerKey
+      ? candidates.find((candidate) => candidate.key === input.preferredComputerKey)
+      : undefined
+    if (preferred) {
+      open(preferred.key)
+    } else if (candidates.length === 1 && candidates[0]) {
       open(candidates[0].key)
     } else if (candidates.length > 1) {
       pendingKey.current = null

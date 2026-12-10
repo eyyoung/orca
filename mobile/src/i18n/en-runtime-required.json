@@ -779,6 +779,16 @@
         "workers_one": "{{count}} worker",
         "workers_other": "{{count}} workers"
       }
+    },
+    "sessions": {
+      "showPausedBots_one": "Show {{count}} paused bot",
+      "showPausedBots_other": "Show {{count}} paused bots",
+      "showPausedMatch_one": "{{count}} paused match · Show",
+      "showPausedMatch_other": "{{count}} paused matches · Show",
+      "terminalCount_one": "{{count}} terminal",
+      "terminalCount_other": "{{count}} terminals",
+      "workspaceCount_one": "{{count}} workspace",
+      "workspaceCount_other": "{{count}} workspaces"
     }
   },
   "host": {

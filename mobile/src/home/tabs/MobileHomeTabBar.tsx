@@ -24,21 +24,17 @@ export function MobileHomeTabBar(props: {
   bottomInset: number
   /** Total P0 attention items (needs-you + unread failed/unconfirmed + usage limit); shown on Activity. */
   activityBadge: number
-  /** Bots' Needs you items; shown on Bots. */
-  botsBadge: number
   onSelect: (tab: HomeTabId) => void
 }) {
   const t = useMobileTranslation()
   const styles = useThemedStyles(stylesSheet)
   const labels: Record<HomeTabId, string> = {
     activity: t('home.tabs.activity', 'Activity'),
-    servers: t('home.tabs.servers', 'Servers'),
-    bots: t('home.tabs.bots', 'Bots'),
+    sessions: t('home.tabs.sessions', 'Sessions'),
     usage: t('home.tabs.usage', 'Usage')
   }
   const badges: Partial<Record<HomeTabId, number>> = {
-    activity: props.activityBadge,
-    bots: props.botsBadge
+    activity: props.activityBadge
   }
   return (
     <View

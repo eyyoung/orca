@@ -66,6 +66,7 @@ export type NewWorktreeModalProps = {
     executionHost?: ExecutionHostId
   ) => void
   onClose: () => void
+  initialRepo?: { id: string; executionHostId: ExecutionHostId }
   folderLaunch?: NewWorktreeFolderLaunch
 }
 

@@ -2551,7 +2551,47 @@
       "usage": "用量",
       "agents": "代理程式",
       "bots": "機器人",
+      "sessions": "工作階段",
       "chooseComputer": "{{desktop}}，選擇其他電腦"
+    },
+    "machines": {
+      "title": "機器與工具"
+    },
+    "sessions": {
+      "botsSectionToggle": "機器人，{{count}} 個",
+      "needsYouCount": "{{count}} 需介入",
+      "invitesCount": "{{count}}",
+      "showPausedMatch_other": "{{count}} 個已暫停相符項目 · 顯示",
+      "hidePausedBots": "隱藏已暫停的機器人",
+      "showPausedBots_other": "顯示 {{count}} 個已暫停的機器人",
+      "noBotsHint": "尚無機器人，點一下 + 新增",
+      "noWorkspaces": "尚無工作區",
+      "workspaceCount_other": "{{count}} 個工作區",
+      "folderKind": "資料夾",
+      "quickActionForProject": "在 {{project}} 中新建工作階段",
+      "quickLaunch": {
+        "hostOffline": "主機已離線，請前往「機器與工具」重新連線。",
+        "hostOfflineShort": "主機已離線",
+        "mainArchived": "主工作區已封存，請改為新建 Worktree。",
+        "mainUnavailable": "主工作區無法使用，請改為新建 Worktree。",
+        "newFolderWorkspace": "新建資料夾工作區",
+        "newWorktree": "新建 Worktree",
+        "startInFolder": "在資料夾中直接開啟新工作階段",
+        "startInMain": "在主工作區直接開啟新工作階段",
+        "newWorktreeHint": "建立獨立的分支工作區",
+        "targetHost": "目標電腦",
+        "targetPath": "目標路徑",
+        "fallbackOpened": "已開啟主工作區，請點 + 新增分頁。"
+      },
+      "terminalCount_other": "{{count}} 個終端機",
+      "mainBadge": "Main",
+      "allHosts": "全部",
+      "searchPlaceholder": "搜尋機器人、專案、工作區…",
+      "noProjectsHint": "尚無專案，請前往「機器與工具」管理或配對電腦。",
+      "projectsHeading": "專案 ({{count}})",
+      "expandAll": "全部展開",
+      "collapseAll": "全部收合",
+      "loading": "正在載入工作階段…"
     },
     "usage": {
       "active": "使用中",
@@ -2566,23 +2606,12 @@
       "openComputerAccountsHint": "開啟這台電腦的帳戶"
     },
     "bots": {
-      "noBotsTitle": "還沒有機器人",
-      "offOneBody": "若要啟用，請在 {{host}} 上開啟 Orca，前往「設定 › Bots › 啟用機器人」。",
-      "offServerBody": "若要啟用，請在 {{desktop}} 上開啟 Orca，前往「設定 › Bots › 在 {{host}} 上啟用機器人」。",
-      "offManyTitle": "你的電腦已關閉機器人功能",
-      "offManyBody": "若要啟用，請在每台電腦上開啟 Orca，前往「設定 › Bots › 啟用機器人」。",
       "waits": {
         "questions_other": "{{count}} 個問題",
         "access_other": "{{count}} 個存取要求",
         "workers_other": "{{count}} 個工作者",
         "items_other": "{{count}} 個項目"
       },
-      "pairComputer": "請先配對電腦，才能在這裡查看其機器人。",
-      "needsNewerOrca": "機器人需要較新版本的 Orca。",
-      "search": "搜尋機器人",
-      "filterNeedsYou": "只看需要你的機器人",
-      "filterPaused": "已暫停",
-      "filterPausedLabel": "顯示已暫停的機器人",
       "clearSearchAndFilters": "清除搜尋和篩選",
       "newGroupOn": "在哪台電腦建立新群組",
       "new": "新機器人或群組"
@@ -6237,11 +6266,6 @@
       "failed": "無法更新代理程式清單。"
     },
     "filterSheet": {
-      "title": "篩選",
-      "activeLabel": "篩選，已套用 {{count}} 項",
-      "reset": "重設",
-      "done": "完成",
-      "show": "顯示",
       "workers": "工作者"
     }
   },

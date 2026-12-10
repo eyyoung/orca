@@ -1,5 +1,5 @@
 // Bottom tab bar glyphs only: outline when idle, solid when active. Row avatars keep their own icons.
-import Svg, { Ellipse, Path, Rect } from 'react-native-svg'
+import Svg, { Path, Rect } from 'react-native-svg'
 import type { HomeTabId } from './home-tabs'
 
 export type HomeTabIconProps = { size: number; color: string; active: boolean }
@@ -31,42 +31,51 @@ function ActivityIcon({ size, color, active }: HomeTabIconProps) {
   )
 }
 
-function ServersIcon({ size, color, active }: HomeTabIconProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24">
-      {active ? (
-        <Path
-          fill={color}
-          fillRule="evenodd"
-          clipRule="evenodd"
-          d="M5.25 3.75A2.25 2.25 0 0 0 3 6v3.75A2.25 2.25 0 0 0 5.25 12h13.5A2.25 2.25 0 0 0 21 9.75V6a2.25 2.25 0 0 0-2.25-2.25H5.25Zm1.5 3.375a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM3 14.25A2.25 2.25 0 0 1 5.25 12h13.5A2.25 2.25 0 0 1 21 14.25V18a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 18v-3.75Zm3.75 1.125a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z"
-        />
-      ) : (
-        <>
-          <Rect {...OUTLINE} stroke={color} x={3.25} y={4.25} width={17.5} height={6.5} rx={2} />
-          <Rect {...OUTLINE} stroke={color} x={3.25} y={13.25} width={17.5} height={6.5} rx={2} />
-          <Path {...OUTLINE} stroke={color} d="M7 7.5h.01M7 16.5h.01" strokeWidth={2.2} />
-        </>
-      )}
-    </Svg>
-  )
-}
+// 256x256 layered workspace/session stack matching the dual-state stroke/solid glyph geometry.
+const SESSIONS_FRONT_CARD =
+  'M58 72h100a26 26 0 0 1 26 26v96a26 26 0 0 1-26 26H58a26 26 0 0 1-26-26V98a26 26 0 0 1 26-26Z'
+const SESSIONS_CUTOUT_LINES =
+  'M68 118a8 8 0 0 0 0 16h80a8 8 0 0 0 0-16H68Zm0 40a8 8 0 0 0 0 16h54a8 8 0 0 0 0-16H68Z'
+const SESSIONS_BACK_SOLID =
+  'M80 58a24 24 0 0 1 24-24h96a24 24 0 0 1 24 24v96a24 24 0 0 1-24 24h-4v-80a38 38 0 0 0-38-38H80v-2Z'
 
-// Why one evenodd path for the solid face: the eyes cut out without a mask id per instance.
-const BOT_FACE = 'M40 128a88 88 0 1 0 176 0a88 88 0 1 0-176 0Z'
-const BOT_EYES =
-  'M83 122a11 15 0 1 0 22 0a11 15 0 1 0-22 0ZM151 122a11 15 0 1 0 22 0a11 15 0 1 0-22 0Z'
-
-function BotsIcon({ size, color, active }: HomeTabIconProps) {
+function SessionsIcon({ size, color, active }: HomeTabIconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 256 256">
       {active ? (
-        <Path fill={color} fillRule="evenodd" d={BOT_FACE + BOT_EYES} />
+        <>
+          <Path fill={color} d={SESSIONS_BACK_SOLID} />
+          <Path fill={color} fillRule="evenodd" d={SESSIONS_FRONT_CARD + SESSIONS_CUTOUT_LINES} />
+        </>
       ) : (
         <>
-          <Path d={BOT_FACE} fill="none" stroke={color} strokeWidth={16} />
-          <Ellipse cx={94} cy={122} rx={11} ry={15} fill={color} />
-          <Ellipse cx={162} cy={122} rx={11} ry={15} fill={color} />
+          <Path
+            d="M80 72V56a20 20 0 0 1 20-20h100a20 20 0 0 1 20 20v100a20 20 0 0 1-20 20h-16"
+            fill="none"
+            stroke={color}
+            strokeWidth={16}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <Rect
+            x={36}
+            y={76}
+            width={144}
+            height={140}
+            rx={22}
+            fill="none"
+            stroke={color}
+            strokeWidth={16}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <Path
+            d="M72 126h72M72 166h48"
+            fill="none"
+            stroke={color}
+            strokeWidth={16}
+            strokeLinecap="round"
+          />
         </>
       )}
     </Svg>
@@ -90,7 +99,6 @@ function UsageIcon({ size, color, active }: HomeTabIconProps) {
 
 export const HOME_TAB_ICONS: Record<HomeTabId, (props: HomeTabIconProps) => React.JSX.Element> = {
   activity: ActivityIcon,
-  servers: ServersIcon,
-  bots: BotsIcon,
+  sessions: SessionsIcon,
   usage: UsageIcon
 }

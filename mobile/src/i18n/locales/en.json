@@ -901,12 +901,12 @@
     },
     "tabs": {
       "activity": "Activity",
-      "servers": "Servers",
       "automations": "Automations",
       "usage": "Usage",
       "agents": "Agents",
       "bots": "Bots",
-      "chooseComputer": "{{desktop}}, choose another computer"
+      "chooseComputer": "{{desktop}}, choose another computer",
+      "sessions": "Sessions"
     },
     "servers": {
       "toolsHeading": "Tools",
@@ -932,11 +932,6 @@
       "openComputerAccountsHint": "Opens this computer’s accounts"
     },
     "bots": {
-      "noBotsTitle": "No bots yet",
-      "offOneBody": "To turn them on, open Orca on {{host}} and go to Settings › Bots › Enable bots.",
-      "offServerBody": "To turn them on, open Orca on {{desktop}} and go to Settings › Bots › Enable bots on {{host}}.",
-      "offManyTitle": "Bots are off on your computers",
-      "offManyBody": "To turn them on, open Orca on each computer and go to Settings › Bots › Enable bots.",
       "waits": {
         "questions_one": "{{count}} question",
         "questions_other": "{{count}} questions",
@@ -947,18 +942,55 @@
         "items_one": "{{count}} item",
         "items_other": "{{count}} items"
       },
-      "pairComputer": "Pair a computer to see its bots here.",
-      "needsNewerOrca": "Bots need a newer version.",
-      "search": "Search bots",
-      "filterNeedsYou": "Needs you only",
-      "filterPaused": "Paused",
-      "filterPausedLabel": "Show paused bots",
       "clearSearchAndFilters": "Clear search and filters",
       "newGroupOn": "New group on",
       "new": "New bot or group"
     },
     "computers": {
       "pairComputer": "Pair a computer"
+    },
+    "machines": {
+      "title": "Machines & Tools"
+    },
+    "sessions": {
+      "botsSectionToggle": "Bots, {{count}}",
+      "needsYouCount": "{{count}} need you",
+      "invitesCount": "{{count}}",
+      "showPausedMatch_one": "{{count}} paused match · Show",
+      "showPausedMatch_other": "{{count}} paused matches · Show",
+      "hidePausedBots": "Hide paused bots",
+      "showPausedBots_one": "Show {{count}} paused bot",
+      "showPausedBots_other": "Show {{count}} paused bots",
+      "noBotsHint": "No bots yet. Tap + to create one.",
+      "noWorkspaces": "No workspaces",
+      "workspaceCount_one": "{{count}} workspace",
+      "workspaceCount_other": "{{count}} workspaces",
+      "folderKind": "Folder",
+      "quickActionForProject": "New session in {{project}}",
+      "quickLaunch": {
+        "hostOffline": "Host is offline. Open Machines & Tools to reconnect.",
+        "mainArchived": "Main workspace is archived. Create a new worktree instead.",
+        "mainUnavailable": "Main workspace is unavailable. Create a new worktree instead.",
+        "newFolderWorkspace": "New folder workspace",
+        "newWorktree": "New worktree",
+        "startInFolder": "New session in folder",
+        "startInMain": "New session in main workspace",
+        "newWorktreeHint": "Create an isolated branch workspace",
+        "targetHost": "Computer",
+        "targetPath": "Path",
+        "fallbackOpened": "Opened main workspace. Tap + to start a new tab.",
+        "hostOfflineShort": "Host is offline"
+      },
+      "terminalCount_one": "{{count}} terminal",
+      "terminalCount_other": "{{count}} terminals",
+      "mainBadge": "Main",
+      "allHosts": "All",
+      "searchPlaceholder": "Search bots, projects, workspaces…",
+      "noProjectsHint": "No projects yet. Open Machines & Tools to manage or pair computers.",
+      "projectsHeading": "Projects ({{count}})",
+      "expandAll": "Expand all",
+      "collapseAll": "Collapse all",
+      "loading": "Loading sessions…"
     }
   },
   "hooks": {
@@ -8982,11 +9014,6 @@
       "failed": "Couldn’t update the agent list."
     },
     "filterSheet": {
-      "title": "Filter",
-      "activeLabel": "Filter, {{count}} active",
-      "reset": "Reset",
-      "done": "Done",
-      "show": "Show",
       "workers": "Workers"
     }
   },

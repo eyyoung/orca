@@ -38,7 +38,8 @@ const repoIconBranches = {
   image: z.looseObject({
     type: z.literal('image'),
     src: z.string(),
-    label: salvagedOptional('label', z.string())
+    label: salvagedOptional('label', z.string()),
+    source: salvagedOptional('source', z.string())
   })
 } satisfies Readonly<Record<RepoIcon['type'], z.ZodType>>
 const mobileRepoIconSchema = z.union([
@@ -56,13 +57,35 @@ export function readMobileRepoIcon(value: unknown): MobileHostRepoIcon | null {
 // Drop catalog rows without id/displayName; salvage badgeColor and unknown icon arms to the renderer’s existing fallbacks. path labels older hosts’ repo sections.
 // Image icons read only src/label; leave source opaque so newer source arms do not erase usable images.
 // Keep host ids as strings: getRepoExecutionHostId already maps unknown spellings to local, preserving newer hosts’ rows.
+const hostRepoUpstreamSchema = z.looseObject({
+  owner: z.string(),
+  repo: z.string(),
+  host: salvagedOptional('host', z.string())
+})
+
+const hostRepoGitRemoteIdentitySchema = z.looseObject({
+  canonicalKey: z.string(),
+  remoteName: z.string(),
+  remoteUrl: z.string()
+})
+
 export const hostRepoCatalogRepos = salvagingArray(
   z.looseObject({
     id: z.string(),
     displayName: z.string(),
     path: salvagedOptional('path', z.string()),
+    kind: salvagedOptional('kind', z.enum(['git', 'folder'])),
+    folderUpgradeGitRootPath: salvagedOptional('folderUpgradeGitRootPath', z.string()),
     badgeColor: salvagedOptional('badgeColor', z.string()),
     repoIcon: salvagedOptional('repoIcon', mobileRepoIconSchema),
+    upstream: salvagedOptional('upstream', hostRepoUpstreamSchema.nullable()),
+    gitRemoteIdentity: salvagedOptional(
+      'gitRemoteIdentity',
+      hostRepoGitRemoteIdentitySchema.nullable()
+    ),
+    addedAt: salvagedOptional('addedAt', z.number()),
+    hiddenAt: salvagedOptional('hiddenAt', z.number()),
+    sshTargetId: salvagedOptional('sshTargetId', z.string().nullable()),
     connectionId: salvagedOptional('connectionId', z.string().nullable()),
     executionHostId: salvagedOptional('executionHostId', z.string().nullable())
   })

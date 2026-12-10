@@ -2495,23 +2495,12 @@
   },
   "home": {
     "bots": {
-      "noBotsTitle": "아직 봇이 없습니다",
-      "offOneBody": "봇을 켜려면 {{host}}에서 Orca를 열고 설정 › Bots › 봇 활성화로 이동하세요.",
-      "offServerBody": "봇을 켜려면 {{desktop}}에서 Orca를 열고 설정 › Bots › {{host}}에서 봇 활성화로 이동하세요.",
-      "offManyTitle": "컴퓨터에서 봇이 꺼져 있습니다",
-      "offManyBody": "봇을 켜려면 각 컴퓨터에서 Orca를 열고 설정 › Bots › 봇 활성화로 이동하세요.",
       "waits": {
         "questions_other": "질문 {{count}}개",
         "access_other": "접근 요청 {{count}}개",
         "workers_other": "워커 {{count}}개",
         "items_other": "항목 {{count}}개"
       },
-      "pairComputer": "컴퓨터를 페어링하면 여기에 해당 컴퓨터의 봇이 표시됩니다.",
-      "needsNewerOrca": "봇을 사용하려면 더 최신 버전이 필요합니다.",
-      "search": "봇 검색",
-      "filterNeedsYou": "확인 필요 항목만",
-      "filterPaused": "일시 중지됨",
-      "filterPausedLabel": "일시 중지된 봇 표시",
       "clearSearchAndFilters": "검색 및 필터 지우기",
       "newGroupOn": "새 그룹을 만들 컴퓨터",
       "new": "새 봇 또는 그룹"
@@ -6249,11 +6238,6 @@
       "failed": "에이전트 목록을 업데이트하지 못했습니다."
     },
     "filterSheet": {
-      "title": "필터",
-      "activeLabel": "필터, {{count}}개 적용 중",
-      "reset": "재설정",
-      "done": "완료",
-      "show": "표시",
       "workers": "워커"
     }
   },

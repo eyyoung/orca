@@ -35,6 +35,8 @@ type NavBarButtonProps = {
   iconColor?: string
   /** A count on the button's corner, e.g. items that need you; nothing at 0. */
   badge?: { count: number; color: string }
+  /** A small corner status dot when no numeric badge is shown. */
+  dotColor?: string
 }
 
 // A round top-bar button; the bar floats over content like the composer, so its buttons are round too.
@@ -49,7 +51,8 @@ export function NavBarButton({
   disabled = false,
   busy = false,
   iconColor,
-  badge
+  badge,
+  dotColor
 }: NavBarButtonProps) {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
@@ -80,7 +83,13 @@ export function NavBarButton({
             color={active ? colors.bgBase : (iconColor ?? colors.textPrimary)}
             strokeWidth={2.1}
           />
-          {badge ? <NavBarBadge count={badge.count} color={badge.color} /> : null}
+          {badge ? (
+            <NavBarBadge count={badge.count} color={badge.color} />
+          ) : dotColor ? (
+            <View
+              style={[styles.dotBadge, { backgroundColor: dotColor, borderColor: colors.bgBase }]}
+            />
+          ) : null}
         </View>
       )}
     </Pressable>
@@ -155,6 +164,15 @@ const stylesSheet = themedStyleSheet((colors) => ({
     borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 2
+  },
+  dotBadge: {
+    position: 'absolute',
+    top: -1,
+    right: -1,
+    width: 10,
+    height: 10,
+    borderRadius: radii.pill,
     borderWidth: 2
   },
   badgeText: type.badge

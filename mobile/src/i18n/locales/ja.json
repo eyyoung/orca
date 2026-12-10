@@ -2563,23 +2563,12 @@
       "openComputerAccountsHint": "このデスクトップのアカウントを開きます"
     },
     "bots": {
-      "noBotsTitle": "ボットはまだありません",
-      "offOneBody": "オンにするには、{{host}} で Orca を開き、「設定」›「Bots」›「ボットを有効にする」に進んでください。",
-      "offServerBody": "オンにするには、{{desktop}} で Orca を開き、「設定」›「Bots」›「{{host}} でボットを有効にする」に進んでください。",
-      "offManyTitle": "コンピュータでボットがオフになっています",
-      "offManyBody": "オンにするには、各コンピュータで Orca を開き、「設定」›「Bots」›「ボットを有効にする」に進んでください。",
       "waits": {
         "questions_other": "{{count}} 件の質問",
         "access_other": "{{count}} 件のアクセスリクエスト",
         "workers_other": "{{count}} 件のワーカー",
         "items_other": "{{count}} 件のアイテム"
       },
-      "pairComputer": "コンピュータとペアリングすると、そのコンピュータのボットがここに表示されます。",
-      "needsNewerOrca": "ボットを使うには、バージョンの更新が必要です。",
-      "search": "ボットを検索",
-      "filterNeedsYou": "対応が必要な項目のみ",
-      "filterPaused": "一時停止中",
-      "filterPausedLabel": "一時停止中のボットを表示",
       "clearSearchAndFilters": "検索とフィルターをクリア",
       "newGroupOn": "新しいグループの作成先",
       "new": "新規ボットまたはグループ"
@@ -6240,11 +6229,6 @@
       "failed": "Agent 一覧を更新できませんでした。"
     },
     "filterSheet": {
-      "title": "フィルター",
-      "activeLabel": "フィルター、{{count}} 件が有効",
-      "reset": "リセット",
-      "done": "完了",
-      "show": "表示",
       "workers": "ワーカー"
     }
   },

@@ -11,6 +11,7 @@ export function HomeNewBotSheet(props: {
   visible: boolean
   bots: HomeBots
   clientOf: (pairedHostId: string) => RpcClient | null
+  preferredComputerKey?: string
   onClose: () => void
 }) {
   const [mounted, setMounted] = useState(props.visible)
@@ -30,6 +31,7 @@ function OpenHomeNewBotSheet(props: {
   visible: boolean
   bots: HomeBots
   clientOf: (pairedHostId: string) => RpcClient | null
+  preferredComputerKey?: string
   onClose: () => void
   onAfterClose: () => void
 }) {
@@ -52,7 +54,12 @@ function OpenHomeNewBotSheet(props: {
   }
   const botsOn = (id: string) =>
     bots.rows.flatMap((row) => (row.kind === 'bot' && row.computerKey === id ? [row.bot] : []))
-  const first = computers.find((computer) => computer.refusal === undefined) ?? null
+  const preferred = props.preferredComputerKey
+    ? computers.find(
+        (computer) => computer.id === props.preferredComputerKey && computer.refusal === undefined
+      )
+    : undefined
+  const first = preferred ?? computers.find((computer) => computer.refusal === undefined) ?? null
   return (
     <MobileNewBotSheet
       visible={props.visible}

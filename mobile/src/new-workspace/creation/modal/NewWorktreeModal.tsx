@@ -74,6 +74,7 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
     openExternalUrl,
     onCreated,
     onClose,
+    initialRepo,
     folderLaunch
   } = props
   const {
@@ -91,11 +92,12 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
     serverClients,
     hostId,
     visible,
-    ...(folderLaunch
-      ? {
-          initialRepo: { id: folderLaunch.repoId, executionHostId: folderLaunch.executionHostId }
-        }
-      : {})
+    initialRepo:
+      initialRepo ??
+      (folderLaunch
+        ? { id: folderLaunch.repoId, executionHostId: folderLaunch.executionHostId }
+        : undefined),
+    lockToInitialRepoHost: Boolean(folderLaunch)
   })
   const navigation = useNewWorktreeDrawerNavigation(visible)
   // A folder's form adds to that folder's repos only, so it offers no new project.

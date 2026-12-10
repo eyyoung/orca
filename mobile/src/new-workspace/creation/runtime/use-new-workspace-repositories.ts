@@ -31,6 +31,8 @@ export function useNewWorkspaceRepositories(args: {
   visible: boolean
   /** Picked once it is listed, in place of the last visited repo. */
   initialRepo?: { id: string; executionHostId: ExecutionHostId }
+  /** When true (folder launch), restricts selectable repos to initialRepo's execution host. */
+  lockToInitialRepoHost?: boolean
 }): {
   repos: MobileWorkspaceRepo[]
   allRepos: MobileWorkspaceRepo[]
@@ -45,7 +47,14 @@ export function useNewWorkspaceRepositories(args: {
   /** Reads a host's list again, for a project added there that isn't to be picked. */
   relist: (executionHost?: ExecutionHostId) => void
 } {
-  const { client, serverClients = NO_SERVER_CLIENTS, hostId, visible, initialRepo } = args
+  const {
+    client,
+    serverClients = NO_SERVER_CLIENTS,
+    hostId,
+    visible,
+    initialRepo,
+    lockToInitialRepoHost = false
+  } = args
   const queryClient = useQueryClient()
   // The host list's repos, so the form opens with them while repo.list answers.
   const [initialRepos] = useState(() => cachedHostRepos<MobileWorkspaceRepo>(queryClient, hostId))
@@ -96,10 +105,10 @@ export function useNewWorkspaceRepositories(args: {
     const eligible = candidates.filter(
       (repo) => repo.id === admittedId || pickerRepos([repo], initialRepoId).length > 0
     )
-    return initialRepoHost
+    return lockToInitialRepoHost && initialRepoHost
       ? eligible.filter((repo) => getRepoExecutionHostId(repo) === initialRepoHost)
       : eligible
-  }, [admittedId, allRepos, initialRepoHost, initialRepoId])
+  }, [admittedId, allRepos, initialRepoHost, initialRepoId, lockToInitialRepoHost])
   // Derive the pick so it follows updated listings and disappears when its host stops listing it.
   const selectedRepo = useMemo(
     () => refreshMobileNewWorkspaceDialogSelectedRepo(repos, pickedRepo),

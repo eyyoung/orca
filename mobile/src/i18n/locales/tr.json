@@ -2568,11 +2568,6 @@
       "tasks": "Görevler"
     },
     "bots": {
-      "noBotsTitle": "Henüz bot yok",
-      "offOneBody": "Botları açmak için {{host}} üzerinde Orca’yı açın ve Ayarlar › Botlar › Botları etkinleştir yolunu izleyin.",
-      "offServerBody": "{{host}} üzerindeki botları açmak için {{desktop}} üzerinde Orca’yı açın ve Ayarlar › Botlar › Botları etkinleştir yolunu izleyin.",
-      "offManyTitle": "Bilgisayarlarınızda botlar kapalı",
-      "offManyBody": "Botları açmak için her bilgisayarda Orca’yı açın ve Ayarlar › Botlar › Botları etkinleştir yolunu izleyin.",
       "waits": {
         "questions_one": "{{count}} soru",
         "questions_other": "{{count}} soru",
@@ -2583,12 +2578,6 @@
         "items_one": "{{count}} öğe",
         "items_other": "{{count}} öğe"
       },
-      "pairComputer": "Botları burada görmek için bir bilgisayarı eşleştirin.",
-      "needsNewerOrca": "Botlar için daha yeni bir sürüm gerekiyor.",
-      "search": "Botlarda ara",
-      "filterNeedsYou": "Yalnızca sizi bekleyenler",
-      "filterPaused": "Duraklatılanlar",
-      "filterPausedLabel": "Duraklatılmış botları göster",
       "clearSearchAndFilters": "Aramayı ve filtreleri temizle",
       "newGroupOn": "Yeni grubun bilgisayarı",
       "new": "Yeni bot veya grup"
@@ -8801,11 +8790,6 @@
       "failed": "Ajan listesi güncellenemedi."
     },
     "filterSheet": {
-      "title": "Filtre",
-      "activeLabel": "Filtre, {{count}} etkin",
-      "reset": "Sıfırla",
-      "done": "Tamam",
-      "show": "Göster",
       "workers": "Alt ajanlar"
     }
   },

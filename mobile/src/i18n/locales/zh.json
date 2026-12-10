@@ -2532,12 +2532,51 @@
     },
     "tabs": {
       "activity": "活动",
-      "servers": "机器",
       "automations": "自动化",
       "usage": "用量",
       "agents": "智能体",
       "bots": "Bots",
+      "sessions": "会话",
       "chooseComputer": "{{desktop}}，选择其他电脑"
+    },
+    "machines": {
+      "title": "机器与工具"
+    },
+    "sessions": {
+      "botsSectionToggle": "Bots，{{count}} 个",
+      "needsYouCount": "{{count}} 需介入",
+      "invitesCount": "{{count}}",
+      "showPausedMatch_other": "{{count}} 个已暂停匹配 · 显示",
+      "hidePausedBots": "隐藏已暂停的 Bot",
+      "showPausedBots_other": "显示 {{count}} 个已暂停的 Bot",
+      "noBotsHint": "暂无 Bot，点击 + 新建",
+      "noWorkspaces": "暂无工作区",
+      "workspaceCount_other": "{{count}} 个工作区",
+      "folderKind": "文件夹",
+      "quickActionForProject": "在 {{project}} 中新建会话",
+      "quickLaunch": {
+        "hostOffline": "主机已离线，请前往「机器与工具」重连。",
+        "hostOfflineShort": "主机已离线",
+        "mainArchived": "主工作区已归档，请改为新建 Worktree。",
+        "mainUnavailable": "主工作区不可用，请改为新建 Worktree。",
+        "newFolderWorkspace": "新建文件夹工作区",
+        "newWorktree": "新建 Worktree",
+        "startInFolder": "在文件夹中直接开新会话",
+        "startInMain": "在主工作区直接开新会话",
+        "newWorktreeHint": "创建独立的分支工作区",
+        "targetHost": "目标机器",
+        "targetPath": "目标路径",
+        "fallbackOpened": "已打开主工作区，请点 + 新建标签页。"
+      },
+      "terminalCount_other": "{{count}} 个终端",
+      "mainBadge": "Main",
+      "allHosts": "全部",
+      "searchPlaceholder": "搜索 Bot、项目、工作区…",
+      "noProjectsHint": "暂无项目，请前往「机器与工具」管理或配对电脑。",
+      "projectsHeading": "项目 ({{count}})",
+      "expandAll": "全部展开",
+      "collapseAll": "全部折叠",
+      "loading": "正在加载会话…"
     },
     "servers": {
       "toolsHeading": "工具",
@@ -2563,19 +2602,12 @@
       "openComputerAccountsHint": "打开此电脑的账户"
     },
     "bots": {
-      "noBotsTitle": "还没有 bots",
-      "offOneBody": "要开启 bots，请在 {{host}} 上打开 Orca，然后前往“设置 › Bots › 启用 bots”",
-      "offServerBody": "要开启 bots，请在 {{desktop}} 上打开 Orca，然后前往“设置 › Bots › 在 {{host}} 上启用 bots”",
-      "offManyTitle": "你各台电脑上的 Bots 都已关闭",
-      "offManyBody": "要开启 bots，请在每台电脑上打开 Orca，然后前往“设置 › Bots › 启用 bots”",
       "waits": {
         "questions_other": "{{count}} 个问题",
         "access_other": "{{count}} 个访问请求",
         "workers_other": "{{count}} 个工作者",
         "items_other": "{{count}} 个事项"
-      },
-      "pairComputer": "配对一台电脑，即可在这里查看它的 bots",
-      "needsNewerOrca": "Bots 需要较新的版本"
+      }
     },
     "computers": {
       "pairComputer": "配对电脑"
@@ -8748,11 +8780,6 @@
       "failed": "无法更新智能体列表"
     },
     "filterSheet": {
-      "title": "筛选",
-      "activeLabel": "筛选，已启用 {{count}} 项",
-      "reset": "重置",
-      "done": "完成",
-      "show": "显示",
       "workers": "工作者"
     }
   },
